@@ -1,11 +1,16 @@
 import { z } from "zod";
 import { placeNote, randomColor, randomRotation, shapeForNewNote } from "./placement";
+import { priorityFromText } from "./priority";
 import type { Note, NoteShape } from "./types";
 
 export const SplitNoteSchema = z.object({
   title: z.string().min(1).max(60).describe("Short, imperative, the way you'd write it on a sticky. No trailing period."),
   detail: z.string().max(240).describe("One or two sentences of context, or empty if the title says it all."),
-  priority: z.enum(["low", "medium", "high"]).describe("high = must happen today; low = fine to slip to tomorrow."),
+  priority: z
+    .enum(["low", "medium", "high"])
+    .describe(
+      "high = timed/urgent, pickup/drop-off/handoff errand, instructions for someone, or a concrete bug/output check; low = browse/feed/curiosity/entertainment/sometime; medium = ongoing project or routine chore with no handoff.",
+    ),
 });
 
 export const SplitResultSchema = z.object({
@@ -23,7 +28,7 @@ export function asOneNote(text: string): SplitNote | null {
   return {
     title: raw.slice(0, 60),
     detail: raw.length > 60 ? raw.slice(60, 300).trim() : "",
-    priority: "medium",
+    priority: priorityFromText(raw),
   };
 }
 
@@ -44,7 +49,7 @@ export function toBoardNotes(
       spentMs: 0,
       status: "board",
       color: randomColor(),
-      shape: shapeForNewNote(defaultShape),
+      shape: shapeForNewNote(defaultShape, s.priority),
       rotation: randomRotation(),
       startedAt: null,
       carriedFrom: null,

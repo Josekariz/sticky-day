@@ -17,7 +17,12 @@ Rules:
 - Keep their words. Do not invent tasks they didn't mention. Do not add "take a break".
 - Keep the title in the language they wrote it in; don't translate.
 - Titles are short and start with a verb where natural. Detail carries anything from their text that the title dropped.
-- Priority: high when it must happen today (a deadline, an appointment, someone waiting on it, or they say it's urgent); low when it's nice to have and could slip to tomorrow; medium otherwise.
+- Priority — pick deliberately; do not default everything to medium:
+  - high: a clock time or deadline today; a named appointment; urgent / ASAP / must; money/utilities that can't wait; travel with a leave time; a real-world errand with a pickup, drop-off, or handoff (get a key, drop something off, collect/deliver); messaging someone instructions or updates so they can proceed; fixing or checking a concrete work problem (a bug, broken output, something stuck).
+  - low: browsing and feeds; curiosity ("check out X", try a new API/tool); watching shows or other entertainment; "sometime" / "nice to have" / "if I can" — fine if it slips.
+  - medium: ongoing project work with no hard edge (build the app, draft the doc); routine chores without a handoff (laundry, gym, cook).
+  - Linked errand steps stay high together when the chain matters (get the key, then drop it off — both high).
+  - When several notes share a dump, vary priorities when the cues differ.
 - People type fast. Misspellings, missing letters, shorthand, slang, Swahili/Sheng words and mixed languages are all normal — read the intent charitably. If you can see what they mean, it's a task — never treat readable shorthand as gibberish.
 - When you fix an obvious typo in a title, fix it quietly. When you're not sure what a word is, keep it exactly as written and mention the doubt in warning.
 - Return an empty notes array only when you cannot form a single plausible intention from the text — random letters, a bare greeting, a question to you. Say why in warning, in one kind sentence. Shorthand that expands to real tasks must become notes, not an empty array.`;

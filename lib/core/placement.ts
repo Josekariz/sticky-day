@@ -1,8 +1,11 @@
-import { NOTE_SHAPES, PAPER_COLORS, type NoteShape, type PaperColor } from "./types";
+import { NOTE_SHAPES, PAPER_COLORS, type NoteShape, type PaperColor, type Priority } from "./types";
 
 type Pos = { x: number; y: number };
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+/** Soft faces — used when priority is low and the profile has no fixed shape. */
+const SOFT_SHAPES: NoteShape[] = ["circle", "heart", "pill"];
 
 /** Picks a spot on a loose grid that no existing note is sitting on. */
 export function placeNote(existing: Pos[], cols = 5, rows = 3): Pos {
@@ -26,11 +29,18 @@ export function randomColor(): PaperColor {
 }
 
 /**
- * Shape for a new note. A fixed default (from the profile) always wins;
- * null means a random mix, weighted so about half the notes stay square.
+ * Shape for a new note. A fixed default (from the profile) always wins.
+ * With no default: high → square (sharpest), low → soft,
+ * medium → the old ~half-square mix.
  */
-export function shapeForNewNote(defaultShape: NoteShape | null, random = Math.random): NoteShape {
+export function shapeForNewNote(
+  defaultShape: NoteShape | null,
+  priority: Priority = "medium",
+  random = Math.random,
+): NoteShape {
   if (defaultShape) return defaultShape;
+  if (priority === "high") return "square";
+  if (priority === "low") return SOFT_SHAPES[Math.floor(random() * SOFT_SHAPES.length)];
   if (random() < 0.5) return "square";
   const others = NOTE_SHAPES.filter((s) => s !== "square");
   return others[Math.floor(random() * others.length)];

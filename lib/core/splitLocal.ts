@@ -1,4 +1,5 @@
 import type { SplitNote } from "./split";
+import { priorityFromText } from "./priority";
 
 const MAX_NOTES = 12;
 
@@ -7,7 +8,6 @@ const BREAKS = /\r?\n|[;,]|[.!?](?=\s|$)|\s+(?:and then|then|after that|afterwar
 const BULLET = /^\s*(?:[-*•]|\d+[.)])\s*/;
 const FILLER = /^(?:(?:i\s+)?(?:need|have|want|got)\s+to|gotta|also|maybe|finally|first|then|and)\s+/i;
 const DURATION = /\s*(?:for\s+)?(?:about\s+)?(\d+(?:\.\d+)?)\s*(h|hrs?|hours?|m|mins?|minutes?)\b/i;
-const URGENT = /\b(?:urgent|asap|deadline)\b/i;
 
 /**
  * A quick split with no AI: one note per line, comma, sentence or "and/then".
@@ -24,7 +24,7 @@ export function splitLocal(text: string): SplitNote[] {
     notes.push({
       title: (title[0].toUpperCase() + title.slice(1)).slice(0, 60),
       detail: title.length > 60 ? title.slice(0, 240) : "",
-      priority: URGENT.test(words) ? "high" : "medium",
+      priority: priorityFromText(words),
     });
     if (notes.length === MAX_NOTES) break;
   }
