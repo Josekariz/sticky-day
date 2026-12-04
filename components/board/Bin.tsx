@@ -55,6 +55,7 @@ export function Bin({ notes, armed, onRestore, onEmpty }: Props) {
       <motion.button
         type="button"
         data-drop="bin"
+        data-tour="bin"
         onClick={() => setOpen(true)}
         aria-label={`Open the bin, ${notes.length} trashed`}
         initial={false}

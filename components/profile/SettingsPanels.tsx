@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { formatSummaryTime } from "@/lib/core/date";
 import { ShapePicker, type ShapeChoice } from "@/components/board/ShapePicker";
 import { AppearanceChoices } from "@/components/theme/AppearanceChoices";
 import { EditableCard } from "@/components/profile/EditableCard";
+import { FeedbackCard } from "@/components/profile/FeedbackCard";
 
 type Props = {
   userId: string;
@@ -104,6 +106,16 @@ export function SettingsPanels({ userId, summaryTime, defaultShape }: Props) {
           <p className="text-sm text-fg-soft">How Sticky Day appears on this device.</p>
         </header>
         <AppearanceChoices />
+        <div className="flex flex-col gap-1.5 border-t border-frame pt-4">
+          <span className="text-sm font-semibold">Tutorial</span>
+          <p className="text-sm text-fg-soft">A quick walk through of the board — dump, focus, done, letter.</p>
+          <Link
+            href="/board?tour=1"
+            className="mt-1 inline-flex h-11 w-fit items-center justify-center rounded-xl border border-frame px-4 text-sm font-semibold"
+          >
+            Show tutorial again
+          </Link>
+        </div>
       </section>
 
       <EditableCard
@@ -179,6 +191,8 @@ export function SettingsPanels({ userId, summaryTime, defaultShape }: Props) {
           )}
         </form>
       </section>
+
+      <FeedbackCard />
     </>
   );
 }

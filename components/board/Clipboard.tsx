@@ -46,6 +46,7 @@ export function Clipboard({
   return (
     <section
       data-drop="clipboard"
+      data-tour="clipboard"
       className={`relative overflow-visible rounded-xl bg-clipboard p-3 pt-7 shadow-lg transition-shadow md:p-4 md:pt-8 ${armed ? "shadow-[0_0_0_4px_var(--paper-yellow)]" : ""}`}
     >
       <span

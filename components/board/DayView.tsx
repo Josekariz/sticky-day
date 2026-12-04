@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { Note, NoteShape } from "@/lib/core/types";
 import type { StoredSummary } from "@/lib/ai/tasks/summarize";
 import { EXAMPLE_DAYS, type ExampleDay } from "@/lib/core/examples";
@@ -18,6 +19,7 @@ import { Bin } from "./Bin";
 import { PickupCard } from "./PickupCard";
 import { DoneTomorrowAsk } from "./DoneTomorrowAsk";
 import { FirstVisit } from "./FirstVisit";
+import { TutorialTour } from "./TutorialTour";
 
 export function DayView({
   account,
@@ -39,6 +41,11 @@ export function DayView({
   /** Picked on the board page load / refresh. */
   dumpPlaceholder?: string;
 }) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const wantTour = searchParams.get("tour") === "1";
+  const [tourOpen, setTourOpen] = useState(false);
+  const [onboardingTourDone, setOnboardingTourDone] = useState(false);
   const userId = account?.userId ?? null;
   const dayId = account?.dayId ?? null;
   const guest = userId === null || dayId === null;
@@ -48,9 +55,37 @@ export function DayView({
   );
   const b = useBoard(initialNotes, store, guest || onboarded, account);
   const drop = useDropTargets();
-  // On phones, hide the empty clipboard so the board + sheet stay usable;
-  // DockedTargets still catch drops while dragging. Desktop keeps the column.
-  const showClipboard = b.focusNotes.length > 0;
+
+  const showReplayTour = !guest && b.onboarded && tourOpen;
+  const showOnboardingTour = !guest && !b.onboarded && isNewAccount && !onboardingTourDone;
+  const showCoachTour = showReplayTour || showOnboardingTour;
+  const showPaper = !b.onboarded && (!isNewAccount || onboardingTourDone);
+  // On phones, hide the empty clipboard so the board + sheet stay usable —
+  // except during the tour, when the clipboard step needs a target.
+  const showClipboard = b.focusNotes.length > 0 || showCoachTour;
+
+  useEffect(() => {
+    if (wantTour) setTourOpen(true);
+  }, [wantTour]);
+
+  function closeTour() {
+    setTourOpen(false);
+    if (!wantTour) return;
+    const next = new URLSearchParams(searchParams.toString());
+    next.delete("tour");
+    const q = next.toString();
+    router.replace(q ? `/board?${q}` : "/board", { scroll: false });
+  }
+
+  function finishCoachTour() {
+    if (showOnboardingTour) setOnboardingTourDone(true);
+    else closeTour();
+  }
+
+  function skipCoachTour() {
+    if (showOnboardingTour) void b.skipOnboarding();
+    else closeTour();
+  }
 
   function addExample(example: ExampleDay) {
     b.addNotes(toBoardNotes(example.result.notes, b.boardNotes, null, () => crypto.randomUUID()));
@@ -107,7 +142,7 @@ export function DayView({
             onDragMove={drop.move}
             onDragEnd={dropFromBoard}
           />
-          {!b.onboarded && (
+          {showPaper && (
             <div className="absolute inset-0 z-30 flex items-start justify-center overflow-y-auto p-3 md:items-center md:overflow-visible md:p-6">
               <FirstVisit
                 isNewAccount={isNewAccount}
@@ -149,6 +184,14 @@ export function DayView({
           </div>
         </aside>
       </div>
+
+      {showCoachTour && (
+        <TutorialTour
+          doneLabel={showOnboardingTour ? "Pick your paper" : "Start my day"}
+          onDone={finishCoachTour}
+          onSkip={skipCoachTour}
+        />
+      )}
 
       <PickupCard
         note={b.openNote}

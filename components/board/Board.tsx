@@ -41,6 +41,7 @@ export function Board({
     <div
       ref={boardRef}
       data-drop="board"
+      data-tour="board"
       className={`relative flex-1 rounded-2xl border-4 border-frame md:border-[6px] bg-board ${
         roomy ? "min-h-[72vh] md:min-h-[520px]" : "min-h-[60vh] md:min-h-[520px]"
       } ${dragging ? "overflow-visible z-20" : "overflow-hidden"}`}

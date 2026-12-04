@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { rowToNote, type NoteRow } from "@/lib/core/mappers";
 import { todayFor } from "@/lib/core/date";
@@ -48,15 +49,17 @@ export default async function BoardPage() {
 
   return (
     <main className="flex flex-1 flex-col">
-      <DayView
-        account={{ userId, dayId: day.id, date: today }}
-        initialNotes={(rows as NoteRow[] ?? []).map(rowToNote)}
-        initialSummary={parseStoredSummary(day.summary)}
-        defaultShape={defaultShape}
-        onboarded={onboarded}
-        isNewAccount={isNewAccount}
-        dumpPlaceholder={pickDumpPlaceholder()}
-      />
+      <Suspense>
+        <DayView
+          account={{ userId, dayId: day.id, date: today }}
+          initialNotes={(rows as NoteRow[] ?? []).map(rowToNote)}
+          initialSummary={parseStoredSummary(day.summary)}
+          defaultShape={defaultShape}
+          onboarded={onboarded}
+          isNewAccount={isNewAccount}
+          dumpPlaceholder={pickDumpPlaceholder()}
+        />
+      </Suspense>
     </main>
   );
 }

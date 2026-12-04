@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore, type ReactNode } from "react";
+import { Suspense, useSyncExternalStore, type ReactNode } from "react";
 import { DayView } from "./DayView";
 import { readGuestBoard } from "./guestStore";
 
@@ -15,14 +15,16 @@ export function GuestBoard({ signIn }: { signIn: ReactNode }) {
   if (!inBrowser) return <div className="flex-1" />;
 
   return (
-    <DayView
-      account={null}
-      initialNotes={readGuestBoard()}
-      initialSummary={null}
-      defaultShape={null}
-      onboarded
-      isNewAccount={false}
-      aside={signIn}
-    />
+    <Suspense>
+      <DayView
+        account={null}
+        initialNotes={readGuestBoard()}
+        initialSummary={null}
+        defaultShape={null}
+        onboarded
+        isNewAccount={false}
+        aside={signIn}
+      />
+    </Suspense>
   );
 }

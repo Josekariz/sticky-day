@@ -10,11 +10,12 @@ import { ManualTopProgress, NavTopProgress, PendingLabel } from "@/components/na
 import { createClient } from "@/lib/supabase/client";
 import { markSummaryRead } from "@/lib/summary/markRead";
 import { takeRecapDayId } from "@/lib/summary/recapDismiss";
+import { TOUR_NAV_EVENT } from "@/components/nav/tourNav";
 
 type NavLink = { href: string; label: string; unread?: boolean };
 
 function pathMatches(path: string, href: string) {
-  const base = href.split("?")[0] || href;
+  const base = (href.split("?")[0] || href).split("#")[0] || href;
   return path === base || path.startsWith(`${base}/`);
 }
 
@@ -31,6 +32,8 @@ export function Navbar({
   const path = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  /** Tour is spotlighting a hamburger link — keep the sheet open. */
+  const [tourHoldMenu, setTourHoldMenu] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [flushHref, setFlushHref] = useState<string | null>(null);
   const [navPending, setNavPending] = useState<string | null>(null);
@@ -42,11 +45,11 @@ export function Navbar({
   const flushNav = flushHref !== null && !pathMatches(path, flushHref);
   const prevPath = useRef(path);
 
-  const links: NavLink[] = [
+  const links: (NavLink & { tour?: string })[] = [
     { href: "/board", label: "Board" },
-    { href: "/calendar", label: "Calendar" },
+    { href: "/calendar", label: "Calendar", tour: "calendar" },
     ...(showRecap ? [{ href: "/recap", label: "Recap", unread: true }] : []),
-    { href: "/summary", label: "Your day" },
+    { href: "/summary", label: "Your day", tour: "letter" },
   ];
 
   // Leaving Recap: mark read if still armed (button already cleared it), then refresh nav.
@@ -77,13 +80,26 @@ export function Navbar({
   }, [navPending]);
 
   useEffect(() => {
+    function onTourNav(e: Event) {
+      const open = !!(e as CustomEvent<{ open?: boolean }>).detail?.open;
+      setTourHoldMenu(open);
+      setMenuOpen(open);
+      if (open) setAccountOpen(false);
+    }
+    window.addEventListener(TOUR_NAV_EVENT, onTourNav);
+    return () => window.removeEventListener(TOUR_NAV_EVENT, onTourNav);
+  }, []);
+
+  useEffect(() => {
     if (!menuOpen) return;
     function onPointerDown(e: PointerEvent) {
+      if (tourHoldMenu) return;
       if (!(e.target instanceof Node)) return;
       if (sheet.current?.contains(e.target) || toggle.current?.contains(e.target)) return;
       setMenuOpen(false);
     }
     function onKeyDown(e: KeyboardEvent) {
+      if (tourHoldMenu) return;
       if (e.key === "Escape") setMenuOpen(false);
     }
     document.addEventListener("pointerdown", onPointerDown);
@@ -92,7 +108,7 @@ export function Navbar({
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [menuOpen]);
+  }, [menuOpen, tourHoldMenu]);
 
   useEffect(() => {
     if (!accountOpen) return;
@@ -157,6 +173,7 @@ export function Navbar({
               <Link
                 key={l.href}
                 href={l.href}
+                data-tour={l.tour}
                 onClick={(e) => {
                   void onNavClick(e, l.href);
                 }}
@@ -207,6 +224,7 @@ export function Navbar({
           {/* Mobile: avatar goes straight to Profile. Desktop: account menu. */}
           <Link
             href="/profile"
+            data-tour="profile"
             onClick={(e) => void onNavClick(e, "/profile")}
             aria-label="Profile"
             className="grid h-11 w-11 place-items-center overflow-hidden rounded-full bg-fg text-sm font-semibold text-bg md:hidden"
@@ -221,6 +239,7 @@ export function Navbar({
             <button
               ref={accountToggle}
               type="button"
+              data-tour="profile"
               aria-label="Account menu"
               aria-expanded={accountOpen}
               aria-controls="account-menu"
@@ -253,6 +272,24 @@ export function Navbar({
                 >
                   <NavTopProgress />
                   <PendingLabel>Settings</PendingLabel>
+                </Link>
+                <Link
+                  href="/board?tour=1"
+                  role="menuitem"
+                  onClick={(e) => void onNavClick(e, "/board?tour=1")}
+                  className="relative flex h-11 items-center px-4 text-sm font-semibold hover:bg-frame/40"
+                >
+                  <NavTopProgress />
+                  <PendingLabel>Tutorial</PendingLabel>
+                </Link>
+                <Link
+                  href="/settings#feedback"
+                  role="menuitem"
+                  onClick={(e) => void onNavClick(e, "/settings#feedback")}
+                  className="relative flex h-11 items-center px-4 text-sm font-semibold hover:bg-frame/40"
+                >
+                  <NavTopProgress />
+                  <PendingLabel>Feedback</PendingLabel>
                 </Link>
                 <SignOutButton className="flex h-11 w-full items-center px-4 text-left text-sm font-semibold text-danger hover:bg-frame/40" />
               </div>
@@ -293,6 +330,7 @@ export function Navbar({
                 <Link
                   key={l.href}
                   href={l.href}
+                  data-tour={l.tour}
                   onClick={(e) => {
                     void onNavClick(e, l.href);
                   }}
@@ -322,6 +360,22 @@ export function Navbar({
             >
               <NavTopProgress />
               <PendingLabel>Settings</PendingLabel>
+            </Link>
+            <Link
+              href="/board?tour=1"
+              onClick={(e) => void onNavClick(e, "/board?tour=1")}
+              className="relative flex h-12 items-center justify-center rounded-xl px-4 font-semibold text-fg"
+            >
+              <NavTopProgress />
+              <PendingLabel>Tutorial</PendingLabel>
+            </Link>
+            <Link
+              href="/settings#feedback"
+              onClick={(e) => void onNavClick(e, "/settings#feedback")}
+              className="relative flex h-12 items-center justify-center rounded-xl px-4 font-semibold text-fg"
+            >
+              <NavTopProgress />
+              <PendingLabel>Feedback</PendingLabel>
             </Link>
           </div>
         )}

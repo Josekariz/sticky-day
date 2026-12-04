@@ -32,6 +32,7 @@ export function DoneTray({ notes, armed, initialSummary, onPutBack }: Props) {
       <motion.button
         type="button"
         data-drop="tray"
+        data-tour="tray"
         onClick={() => setOpen(true)}
         aria-label={`Done tray, ${notes.length} finished. Open the day's record.`}
         animate={{ scale: armed ? 1.04 : 1, y: armed ? -4 : 0 }}
