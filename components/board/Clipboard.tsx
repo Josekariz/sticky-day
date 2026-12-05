@@ -9,6 +9,8 @@ import { centreOf } from "./useDropTargets";
 type Props = {
   notes: Note[]; // status === "focus", newest last
   armed: boolean; // a note is being dragged over me
+  /** Hide this slip under the pickup scrim (same ghosting fix as the board). */
+  openId?: string | null;
   onOpen: (id: string) => void;
   onDone: (id: string) => void;
   onPutBack: (id: string) => void;
@@ -26,6 +28,7 @@ function fmt(ms: number) {
 export function Clipboard({
   notes,
   armed,
+  openId = null,
   onOpen,
   onDone,
   onPutBack,
@@ -69,6 +72,7 @@ export function Clipboard({
             key={n.id}
             note={n}
             now={now}
+            hidden={n.id === openId}
             onOpen={onOpen}
             onDone={onDone}
             onPutBack={onPutBack}
@@ -86,6 +90,7 @@ export function Clipboard({
 type SlipProps = {
   note: Note;
   now: number;
+  hidden?: boolean;
   onOpen: (id: string) => void;
   onDone: (id: string) => void;
   onPutBack: (id: string) => void;
@@ -102,6 +107,7 @@ function stopDrag(e: PointerEvent) {
 function FocusSlip({
   note,
   now,
+  hidden = false,
   onOpen,
   onDone,
   onPutBack,
@@ -119,9 +125,10 @@ function FocusSlip({
   return (
     <motion.div
       ref={self}
-      drag
+      drag={!hidden}
       dragMomentum={false}
       dragSnapToOrigin
+      aria-hidden={hidden || undefined}
       onDragStart={onDragStart}
       onDrag={(_e, info) => {
         if (self.current) {
@@ -140,6 +147,8 @@ function FocusSlip({
         ["--fold-under" as string]: "var(--clipboard-paper)",
         rotate: live ? "-1.5deg" : "1deg",
         filter: carried ? "saturate(0.55)" : undefined,
+        visibility: hidden ? "hidden" : "visible",
+        pointerEvents: hidden ? "none" : "auto",
       }}
     >
       {(carried || queued) && (

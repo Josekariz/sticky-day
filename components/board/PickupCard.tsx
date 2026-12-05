@@ -171,17 +171,15 @@ export function PickupCard({ note, canQueue, onClose, onWorkOn, onDone, onTrash,
   return (
     <AnimatePresence>
       {note && (
-        <motion.div
+        // Scrim stays opacity:1 so backdrop-filter isn't broken by a fading parent.
+        // Dialog keeps the enter/exit motion.
+        <div
           key={note.id}
           className={
             desktop
               ? "pickup-scrim fixed inset-0 z-50 grid place-items-center p-4"
               : "pickup-scrim fixed inset-0 z-50 flex items-end justify-center"
           }
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0, pointerEvents: "none" }}
-          transition={{ duration: desktop ? 0.2 : 0.18 }}
           onClick={close}
           tabIndex={-1}
           onKeyDown={(e) => {
@@ -510,7 +508,7 @@ export function PickupCard({ note, canQueue, onClose, onWorkOn, onDone, onTrash,
             </div>
             </div>
           </motion.div>
-        </motion.div>
+        </div>
       )}
     </AnimatePresence>
   );

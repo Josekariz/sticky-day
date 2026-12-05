@@ -133,6 +133,8 @@ export function DayView({
             notes={b.boardNotes}
             dragging={drop.dragging}
             over={drop.over}
+            openId={b.openNote?.id}
+            exitKinds={b.exitKinds}
             roomy={!showClipboard}
             onMove={b.move}
             onOpen={b.open}
@@ -159,6 +161,7 @@ export function DayView({
             <Clipboard
               notes={b.focusNotes}
               armed={drop.over === "clipboard"}
+              openId={b.openNote?.id}
               onOpen={b.open}
               onDone={b.done}
               onPutBack={b.putBack}

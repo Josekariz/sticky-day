@@ -21,10 +21,28 @@ function useFineHover() {
   );
 }
 
+function usePrefersReducedMotion() {
+  return useSyncExternalStore(
+    (onStoreChange) => {
+      const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+      mq.addEventListener("change", onStoreChange);
+      return () => mq.removeEventListener("change", onStoreChange);
+    },
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,
+  );
+}
+
+type ExitAs = "done" | "trash" | "leave";
+
 type InteractiveProps = {
   readOnly?: false;
   board: RefObject<HTMLDivElement | null>;
   over: DropTarget;
+  /** Open in PickupCard — hide under the scrim so blur doesn't ghost a double. */
+  hidden?: boolean;
+  /** done = proud settle; trash = crumple; leave = soft fade (focus). */
+  exitAs?: ExitAs;
   onMove: (id: string, x: number, y: number) => void;
   onOpen: (id: string) => void;
   onDone: (id: string) => void;
@@ -78,7 +96,13 @@ export function StickyNote(props: Props) {
   const { note } = props;
   const readOnly = props.readOnly === true;
   const faded = readOnly && !!props.faded;
+  const concealed = !readOnly && !!props.hidden;
+  const exitAs: ExitAs =
+    !readOnly && (props.exitAs === "trash" || props.exitAs === "done")
+      ? props.exitAs
+      : "leave";
   const fineHover = useFineHover();
+  const reduceMotion = usePrefersReducedMotion();
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const paper = paperVar(note.color);
@@ -139,7 +163,8 @@ export function StickyNote(props: Props) {
       ref={self}
       data-shape={shape}
       data-muted={faded || carried || undefined}
-      drag={!readOnly}
+      aria-hidden={concealed || undefined}
+      drag={!readOnly && !concealed}
       dragMomentum={false}
       style={
         readOnly
@@ -156,6 +181,9 @@ export function StickyNote(props: Props) {
               y,
               rotate: note.rotation,
               ["--paper" as string]: paper,
+              visibility: concealed ? "hidden" : "visible",
+              // Exiting notes stay mounted for AnimatePresence — don't reopen mid-crumple.
+              pointerEvents: concealed || exitAs !== "leave" ? "none" : "auto",
               ...sizeVars,
             }
       }
@@ -186,12 +214,48 @@ export function StickyNote(props: Props) {
             }
       }
       onDragEnd={readOnly ? undefined : handleDragEnd}
-      initial={{ scale: 0.6, rotate: note.rotation + 12, opacity: 0 }}
+      initial={
+        reduceMotion
+          ? { opacity: 0 }
+          : { scale: 0.94, rotate: note.rotation - 5, opacity: 0 }
+      }
       animate={{ scale: 1, rotate: note.rotation, opacity: faded ? 0.72 : 1 }}
-      exit={{ scale: 0.15, rotate: note.rotation + 40, opacity: 0, transition: { duration: 0.35 } }}
-      whileHover={readOnly || !fineHover ? undefined : { scale: 1.04, rotate: 0, translateY: -4 }}
+      exit={
+        reduceMotion
+          ? { opacity: 0, transition: { duration: 0.12 } }
+          : exitAs === "done"
+            ? {
+                // Proud settle: tiny lift, straighten, ease into the tray.
+                scale: 0.42,
+                rotate: 0,
+                opacity: 0,
+                transition: { duration: 0.48, ease: [0.22, 0.9, 0.28, 1] },
+              }
+            : exitAs === "trash"
+              ? {
+                  // Soft crumple — board clips overflow, so no fly-off.
+                  scale: 0.06,
+                  rotate: note.rotation + 80,
+                  opacity: 0,
+                  transition: { duration: 0.4, ease: [0.4, 0, 0.55, 1] },
+                }
+              : {
+                  scale: 0.92,
+                  opacity: 0,
+                  transition: { duration: 0.2, ease: [0.33, 0, 0.2, 1] },
+                }
+      }
+      whileHover={
+        readOnly || concealed || !fineHover
+          ? undefined
+          : { scale: 1.04, rotate: 0, translateY: -4 }
+      }
       whileDrag={readOnly ? undefined : { scale: overTarget ? 0.5 : 1.05, rotate: overTarget ? -12 : 0, zIndex: 50 }}
-      transition={{ type: "spring", stiffness: 380, damping: 22 }}
+      transition={
+        reduceMotion
+          ? { duration: 0.15 }
+          : { type: "spring", stiffness: 440, damping: 30, mass: 0.75 }
+      }
       className={
         readOnly
           ? "note-root relative h-(--note-h) w-(--note-w) shrink-0 select-none text-ink"

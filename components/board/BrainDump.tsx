@@ -32,7 +32,14 @@ export function BrainDump({
   placeholder?: string;
 }) {
   const [text, setText] = useState("");
-  const [placeholder] = useState(() => placeholderProp ?? pickDumpPlaceholder());
+  // Stable SSR text first — rolling Math.random() in useState caused hydration mismatches.
+  const [rolledPlaceholder, setRolledPlaceholder] = useState<string | null>(null);
+  useEffect(() => {
+    if (placeholderProp) return;
+    setRolledPlaceholder(pickDumpPlaceholder());
+  }, [placeholderProp]);
+  const placeholder =
+    placeholderProp ?? rolledPlaceholder ?? "What do you want to get done today?";
   const [busy, setBusy] = useState<"split" | "one" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   // Server snapshot is "hidden" so people who dismissed it never see it flash.

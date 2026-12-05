@@ -6,6 +6,7 @@ import { placeNote } from "@/lib/core/placement";
 import { asOneNote, toBoardNotes } from "@/lib/core/split";
 import type { BoardStore } from "@/components/board/store";
 import { writeBoardCache } from "@/components/board/boardCache";
+import { celebrateMascot } from "@/components/StickyWatcher";
 
 export type BoardAccount = { userId: string; dayId: string; date: string };
 
@@ -57,6 +58,12 @@ export function useBoard(
   const [openId, setOpenId] = useState<string | null>(null);
   const [doneAskId, setDoneAskId] = useState<string | null>(null);
   const [onboarded, setOnboarded] = useState(initialOnboarded);
+  /** One-frame tag so StickyNote can paint the right exit before status flips. */
+  const [exitKinds, setExitKinds] = useState<ReadonlyMap<string, "done" | "trash">>(
+    () => new Map(),
+  );
+  /** Keep-tomorrow choice for a queued Done that is mid-exit. */
+  const pendingDoneKeep = useRef<Map<string, boolean>>(new Map());
   const { save, remove, saveOnboarding, insert } = store;
 
   // Signed-in only: adopt notes after router.refresh(). Guest boards own localStorage
@@ -119,13 +126,61 @@ export function useBoard(
     update(n.id, patch);
     setOpenId(null);
     setDoneAskId(null);
+    celebrateMascot();
   }
+
+  function queueExit(id: string, kind: "done" | "trash") {
+    setExitKinds((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Map(prev);
+      next.set(id, kind);
+      return next;
+    });
+  }
+
+  // After StickyNote re-renders with the exit kind, commit the status change.
+  useEffect(() => {
+    if (exitKinds.size === 0) return;
+    const entries = [...exitKinds];
+    let cancelled = false;
+    const frame = requestAnimationFrame(() => {
+      if (cancelled) return;
+      for (const [id, kind] of entries) {
+        const n = notesRef.current.find((k) => k.id === id);
+        if (!n) continue;
+        if (kind === "trash") {
+          if (n.status === "trashed") continue;
+          const paused = pause(n);
+          update(id, {
+            status: "trashed",
+            startedAt: paused.startedAt,
+            spentMs: paused.spentMs,
+          });
+          continue;
+        }
+        if (n.status === "done") continue;
+        const keep = pendingDoneKeep.current.get(id) ?? true;
+        pendingDoneKeep.current.delete(id);
+        finishDone(n, keep);
+      }
+      setExitKinds((prev) => {
+        const next = new Map(prev);
+        for (const [id] of entries) next.delete(id);
+        return next;
+      });
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [exitKinds]);
 
   return {
     boardNotes,
     focusNotes,
     doneNotes,
     trashedNotes,
+    exitKinds,
     openNote,
     doneAsk,
     onboarded,
@@ -250,13 +305,16 @@ export function useBoard(
 
     done(id: string) {
       const n = notesRef.current.find((k) => k.id === id);
-      if (!n) return;
+      if (!n || n.status === "done" || exitKinds.has(id)) return;
       // A note queued for tomorrow should not silently come back after Done.
       if (n.againTomorrow) {
         setDoneAskId(id);
+        setOpenId(null);
         return;
       }
-      finishDone(n, true);
+      setOpenId(null);
+      pendingDoneKeep.current.set(id, true);
+      queueExit(id, "done");
     },
 
     confirmDone(keepTomorrow: boolean) {
@@ -265,7 +323,10 @@ export function useBoard(
         setDoneAskId(null);
         return;
       }
-      finishDone(n, keepTomorrow);
+      setDoneAskId(null);
+      if (exitKinds.has(n.id)) return;
+      pendingDoneKeep.current.set(n.id, keepTomorrow);
+      queueExit(n.id, "done");
     },
 
     cancelDone() {
@@ -274,10 +335,9 @@ export function useBoard(
 
     trash(id: string) {
       const n = notesRef.current.find((k) => k.id === id);
-      if (!n) return;
-      const paused = pause(n);
-      update(id, { status: "trashed", startedAt: paused.startedAt, spentMs: paused.spentMs });
+      if (!n || n.status === "trashed" || exitKinds.has(id)) return;
       setOpenId(null);
+      queueExit(id, "trash");
     },
 
     restore(id: string) {
@@ -314,8 +374,16 @@ export function useBoard(
         defaultShape,
         () => crypto.randomUUID(),
       );
-      await insert(created);
+      // Optimistic: land + bounce before the network round-trip.
       setNotes((ns) => mergeNew(ns, created));
+      celebrateMascot();
+      try {
+        await insert(created);
+      } catch (err) {
+        const ids = new Set(created.map((c) => c.id));
+        setNotes((ns) => ns.filter((n) => !ids.has(n.id)));
+        throw err;
+      }
       return null;
     },
 
@@ -329,13 +397,19 @@ export function useBoard(
         return "Those are already on your board (check the bin).";
       }
 
+      const before = new Set(notes.map((n) => n.id));
+      const landed = created.filter((c) => !before.has(c.id));
       setNotes((ns) => mergeNew(ns, created));
+      if (landed.length > 0) celebrateMascot();
       return warning;
     },
 
     /** Puts ready-made notes on the board, e.g. an example day on the guest board. */
     addNotes(created: Note[]) {
+      const before = new Set(notesRef.current.map((n) => n.id));
+      const landed = created.filter((c) => !before.has(c.id));
       setNotes((ns) => mergeNew(ns, created));
+      if (landed.length > 0) celebrateMascot();
     },
 
     /** Takes every note off the board for good. */
