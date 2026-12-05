@@ -1,0 +1,376 @@
+"use client";
+
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import {
+  DEFAULT_MASCOT_PREFS,
+  type MascotPrefs,
+} from "@/lib/core/mascot";
+import { NOTE_SHAPES, paperVar, type NoteShape, type PaperColor } from "@/lib/core/types";
+
+/** Face paint size inside a fixed square slot — pill stays short, never wider. */
+function faceBox(shape: NoteShape, slot: number) {
+  if (shape === "pill") {
+    return { width: slot, height: Math.round(slot * 0.62) };
+  }
+  return { width: slot, height: slot };
+}
+
+/** Bright sticky papers — sand/grey wash out; neon stays neon (rim handles light mode). */
+export const WATCHER_COLORS = [
+  "yellow",
+  "lime",
+  "mint",
+  "teal",
+  "sky",
+  "lavender",
+  "lilac",
+  "pink",
+  "coral",
+  "peach",
+] as const satisfies readonly PaperColor[];
+
+type Size = "sm" | "md";
+
+const SLOT_PX: Record<Size, number> = { sm: 24, md: 36 };
+const GAZE_MAX: Record<Size, number> = { sm: 1.55, md: 2.1 };
+const GAZE_TIP: Record<Size, number> = { sm: 0.45, md: 0.65 };
+
+const UNSET = Symbol("mascot-preview-unset");
+const PreviewPrefsCtx = createContext<MascotPrefs | typeof UNSET>(UNSET);
+/** Layout prefs — prop-driven so SSR and hydrate match (not module mutable state). */
+const CommittedPrefsCtx = createContext<MascotPrefs>(DEFAULT_MASCOT_PREFS);
+
+let committedPrefs: MascotPrefs = DEFAULT_MASCOT_PREFS;
+const committedListeners = new Set<() => void>();
+
+function subscribeCommitted(fn: () => void) {
+  committedListeners.add(fn);
+  return () => {
+    committedListeners.delete(fn);
+  };
+}
+
+function getCommitted() {
+  return committedPrefs;
+}
+
+/** Call after a successful mascot save so the nav updates immediately. */
+export function setMascotPrefs(prefs: MascotPrefs) {
+  committedPrefs = prefs;
+  for (const listener of committedListeners) listener();
+}
+
+/** One-shot Done bounce (add notes / finish a task). Safe to call many times — restarts. */
+let celebrateTick = 0;
+const celebrateListeners = new Set<(tick: number) => void>();
+
+export function celebrateMascot() {
+  celebrateTick += 1;
+  for (const listener of celebrateListeners) listener(celebrateTick);
+}
+
+function subscribeCelebrate(fn: (tick: number) => void) {
+  celebrateListeners.add(fn);
+  return () => {
+    celebrateListeners.delete(fn);
+  };
+}
+
+/** Seeds committed prefs from the server layout. */
+export function MascotShapeProvider({
+  prefs,
+  children,
+}: {
+  prefs: MascotPrefs;
+  children: ReactNode;
+}) {
+  // Props on first paint = SSR HTML. Module store only for post-save live updates.
+  const [live, setLive] = useState(prefs);
+
+  useEffect(() => {
+    setLive(prefs);
+    committedPrefs = prefs;
+  }, [prefs]);
+
+  useEffect(() => {
+    return subscribeCommitted(() => setLive(getCommitted()));
+  }, []);
+
+  return <CommittedPrefsCtx.Provider value={live}>{children}</CommittedPrefsCtx.Provider>;
+}
+
+/** Settings live preview — does not touch the nav until Save. */
+export function MascotShapePreview({
+  prefs,
+  children,
+}: {
+  prefs: MascotPrefs;
+  children: ReactNode;
+}) {
+  return <PreviewPrefsCtx.Provider value={prefs}>{children}</PreviewPrefsCtx.Provider>;
+}
+
+function useMascotPrefs(): MascotPrefs {
+  const preview = useContext(PreviewPrefsCtx);
+  const committed = useContext(CommittedPrefsCtx);
+  return preview === UNSET ? committed : preview;
+}
+
+function pickRandomShape(exclude?: NoteShape): NoteShape {
+  const pool = exclude ? NOTE_SHAPES.filter((s) => s !== exclude) : [...NOTE_SHAPES];
+  return pool[Math.floor(Math.random() * pool.length)] ?? "square";
+}
+
+/**
+ * One random shape per full page load, shared by every StickyWatcher.
+ * Rolled in useEffect (after paint) so SSR/hydration never touch Math.random().
+ */
+let sessionRefreshShape: NoteShape = "square";
+let sessionRefreshReady = false;
+const refreshListeners = new Set<() => void>();
+
+function subscribeSessionRefresh(fn: () => void) {
+  refreshListeners.add(fn);
+  return () => {
+    refreshListeners.delete(fn);
+  };
+}
+
+function getSessionRefresh() {
+  return sessionRefreshShape;
+}
+
+function getSessionRefreshServer() {
+  return "square" as NoteShape;
+}
+
+function ensureSessionRefreshShape() {
+  if (sessionRefreshReady) return;
+  sessionRefreshShape = pickRandomShape();
+  sessionRefreshReady = true;
+  for (const listener of refreshListeners) listener();
+}
+
+function useSessionRefreshShape(): NoteShape {
+  const shape = useSyncExternalStore(
+    subscribeSessionRefresh,
+    getSessionRefresh,
+    getSessionRefreshServer,
+  );
+  useEffect(() => {
+    ensureSessionRefreshShape();
+  }, []);
+  return shape;
+}
+
+/**
+ * Shared pointer → one rAF flush for every watcher (no per-move layout thrash).
+ * @see https://web.dev/articles/animations-and-performance
+ */
+type GazeTarget = {
+  shell: HTMLElement;
+  pupils: (HTMLSpanElement | null)[];
+  features: HTMLElement | null;
+  max: number;
+  tip: number;
+};
+
+const gazeTargets = new Set<GazeTarget>();
+let pointerX = 0;
+let pointerY = 0;
+let gazeRaf = 0;
+let gazeListening = false;
+
+function flushGaze() {
+  gazeRaf = 0;
+  if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+
+  for (const t of gazeTargets) {
+    const r = t.shell.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const nx = Math.max(-1, Math.min(1, (pointerX - cx) / 150));
+    const ny = Math.max(-1, Math.min(1, (pointerY - cy) / 150));
+    const pupil = `translate(calc(-50% + ${nx * t.max}px), calc(-50% + ${ny * t.max}px))`;
+    for (const p of t.pupils) {
+      if (p) p.style.transform = pupil;
+    }
+    if (t.features) {
+      t.features.style.transform = `translate(${nx * t.tip}px, ${ny * t.tip}px)`;
+    }
+  }
+}
+
+function onPointerMove(e: PointerEvent) {
+  pointerX = e.clientX;
+  pointerY = e.clientY;
+  if (!gazeRaf) gazeRaf = window.requestAnimationFrame(flushGaze);
+}
+
+function subscribeGazeTarget(target: GazeTarget) {
+  gazeTargets.add(target);
+  if (!gazeListening && typeof window !== "undefined") {
+    gazeListening = true;
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+  }
+  return () => {
+    gazeTargets.delete(target);
+  };
+}
+
+/**
+ * Mini sticky face — googly gaze, smile, celebrate on board wins.
+ * Shape from mascot prefs: refresh (random per load) or fixed.
+ */
+export function StickyWatcher({
+  size = "sm",
+  className = "",
+  cycleMs = 4500,
+}: {
+  size?: Size;
+  className?: string;
+  /** Paper colour cycle interval (not shape). */
+  cycleMs?: number;
+}) {
+  const prefs = useMascotPrefs();
+  const shellRef = useRef<HTMLSpanElement>(null);
+  const bobRef = useRef<HTMLSpanElement>(null);
+  const featuresRef = useRef<HTMLSpanElement>(null);
+  const pupilRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const [colorIndex, setColorIndex] = useState(0);
+  const [motionOk, setMotionOk] = useState(false);
+  const [celebrate, setCelebrate] = useState(0);
+  const [inView, setInView] = useState(true);
+  const refreshShape = useSessionRefreshShape();
+
+  const shape: NoteShape =
+    prefs.mode === "fixed" ? (prefs.shape ?? "square") : refreshShape;
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setMotionOk(!mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => subscribeCelebrate(setCelebrate), []);
+
+  // Pause colour + gaze work when off-screen.
+  useEffect(() => {
+    const el = shellRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      ([entry]) => setInView(!!entry?.isIntersecting),
+      { rootMargin: "40px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  // One-shot celebrate on the bobber (transform only — filter stays on the face).
+  useEffect(() => {
+    if (!celebrate || !motionOk) return;
+    const el = bobRef.current;
+    if (!el) return;
+    el.classList.remove("is-celebrating");
+    void el.offsetWidth;
+    el.style.willChange = "transform";
+    el.classList.add("is-celebrating");
+    const clear = (e: AnimationEvent) => {
+      if (e.target !== el || e.animationName !== "letter-sticky-celebrate") return;
+      el.classList.remove("is-celebrating");
+      el.style.willChange = "auto";
+    };
+    el.addEventListener("animationend", clear);
+    return () => {
+      el.removeEventListener("animationend", clear);
+      el.classList.remove("is-celebrating");
+      el.style.willChange = "auto";
+    };
+  }, [celebrate, motionOk]);
+
+  // Shared rAF gaze: pupils track hard; features (eyes+smile) tip lightly.
+  useEffect(() => {
+    if (!motionOk || !inView) return;
+    const shell = shellRef.current;
+    if (!shell) return;
+    const target: GazeTarget = {
+      shell,
+      pupils: pupilRefs.current,
+      features: featuresRef.current,
+      max: GAZE_MAX[size],
+      tip: GAZE_TIP[size],
+    };
+    return subscribeGazeTarget(target);
+  }, [motionOk, inView, size]);
+
+  useEffect(() => {
+    if (!motionOk || !inView) return;
+    const id = window.setInterval(() => {
+      setColorIndex((i) => (i + 1) % WATCHER_COLORS.length);
+    }, cycleMs);
+    return () => window.clearInterval(id);
+  }, [motionOk, inView, cycleMs]);
+
+  const paper = paperVar(WATCHER_COLORS[colorIndex]!);
+  const slot = SLOT_PX[size];
+  const box = faceBox(shape, slot);
+
+  return (
+    <span
+      className={`letter-sticky-slot ${className}`}
+      style={{ width: slot, height: slot }}
+      aria-hidden
+    >
+      {/* Bob wraps the whole sticky so paper + face hop together (eyes never leave the paper). */}
+      <span ref={bobRef} className="letter-sticky-bob">
+        <span
+          ref={shellRef}
+          data-shape={shape}
+          data-size={size}
+          // Refresh mode: server paints square; client may swap after mount.
+          suppressHydrationWarning
+          className="letter-sticky-face shape-clip relative inline-flex items-center justify-center"
+          style={{
+            width: box.width,
+            height: box.height,
+            ["--paper" as string]: paper,
+            ["--shape-clip" as string]:
+              shape === "heart" ? "var(--clip-heart-mascot)" : `var(--clip-${shape})`,
+          }}
+        >
+          <span ref={featuresRef} className="letter-sticky-features">
+            <span className="letter-sticky-gaze">
+              <span className="letter-sticky-eye">
+                <span
+                  ref={(n) => {
+                    pupilRefs.current[0] = n;
+                  }}
+                  className="letter-sticky-pupil"
+                />
+              </span>
+              <span className="letter-sticky-eye">
+                <span
+                  ref={(n) => {
+                    pupilRefs.current[1] = n;
+                  }}
+                  className="letter-sticky-pupil"
+                />
+              </span>
+            </span>
+            <span className="letter-sticky-smile" />
+          </span>
+        </span>
+      </span>
+    </span>
+  );
+}

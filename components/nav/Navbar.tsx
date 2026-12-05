@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/client";
 import { markSummaryRead } from "@/lib/summary/markRead";
 import { takeRecapDayId } from "@/lib/summary/recapDismiss";
 import { TOUR_NAV_EVENT } from "@/components/nav/tourNav";
+import { StickyWatcher } from "@/components/StickyWatcher";
 
 type NavLink = { href: string; label: string; unread?: boolean };
 
@@ -156,14 +157,16 @@ export function Navbar({
   return (
     <>
       <ManualTopProgress active={showProgress} />
-      <header className="relative flex h-16 items-center justify-between border-b border-frame px-4 md:grid md:grid-cols-[1fr_auto_1fr] md:px-8">
+      <header className="relative flex h-16 items-center justify-between overflow-visible border-b border-frame px-4 md:grid md:grid-cols-[1fr_auto_1fr] md:px-8">
         <Link
           href="/board"
           onClick={(e) => void onNavClick(e, "/board")}
-          className="justify-self-start whitespace-nowrap font-hand text-3xl font-bold leading-none"
+          aria-label="Sticky Day"
+          className="justify-self-start inline-flex items-center gap-2 overflow-visible whitespace-nowrap font-hand text-3xl font-bold leading-none"
         >
           <NavTopProgress />
-          <PendingLabel>Sticky Day</PendingLabel>
+          <StickyWatcher size="md" />
+          <PendingLabel className="max-md:hidden">Sticky Day</PendingLabel>
         </Link>
 
         <nav className="hidden gap-1 md:flex">
@@ -273,24 +276,6 @@ export function Navbar({
                   <NavTopProgress />
                   <PendingLabel>Settings</PendingLabel>
                 </Link>
-                <Link
-                  href="/board?tour=1"
-                  role="menuitem"
-                  onClick={(e) => void onNavClick(e, "/board?tour=1")}
-                  className="relative flex h-11 items-center px-4 text-sm font-semibold hover:bg-frame/40"
-                >
-                  <NavTopProgress />
-                  <PendingLabel>Tutorial</PendingLabel>
-                </Link>
-                <Link
-                  href="/settings#feedback"
-                  role="menuitem"
-                  onClick={(e) => void onNavClick(e, "/settings#feedback")}
-                  className="relative flex h-11 items-center px-4 text-sm font-semibold hover:bg-frame/40"
-                >
-                  <NavTopProgress />
-                  <PendingLabel>Feedback</PendingLabel>
-                </Link>
                 <SignOutButton className="flex h-11 w-full items-center px-4 text-left text-sm font-semibold text-danger hover:bg-frame/40" />
               </div>
             )}
@@ -360,22 +345,6 @@ export function Navbar({
             >
               <NavTopProgress />
               <PendingLabel>Settings</PendingLabel>
-            </Link>
-            <Link
-              href="/board?tour=1"
-              onClick={(e) => void onNavClick(e, "/board?tour=1")}
-              className="relative flex h-12 items-center justify-center rounded-xl px-4 font-semibold text-fg"
-            >
-              <NavTopProgress />
-              <PendingLabel>Tutorial</PendingLabel>
-            </Link>
-            <Link
-              href="/settings#feedback"
-              onClick={(e) => void onNavClick(e, "/settings#feedback")}
-              className="relative flex h-12 items-center justify-center rounded-xl px-4 font-semibold text-fg"
-            >
-              <NavTopProgress />
-              <PendingLabel>Feedback</PendingLabel>
             </Link>
           </div>
         )}
