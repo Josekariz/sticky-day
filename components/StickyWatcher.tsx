@@ -18,7 +18,8 @@ import { NOTE_SHAPES, paperVar, type NoteShape, type PaperColor } from "@/lib/co
 /** Face paint size inside a fixed square slot — pill stays short, never wider. */
 function faceBox(shape: NoteShape, slot: number) {
   if (shape === "pill") {
-    return { width: slot, height: Math.round(slot * 0.62) };
+    // Tall enough for eyes + smile inside the clip (0.62 clipped the mouth).
+    return { width: slot, height: Math.round(slot * 0.78) };
   }
   return { width: slot, height: slot };
 }
@@ -40,8 +41,11 @@ export const WATCHER_COLORS = [
 type Size = "sm" | "md";
 
 const SLOT_PX: Record<Size, number> = { sm: 24, md: 36 };
-const GAZE_MAX: Record<Size, number> = { sm: 1.55, md: 2.1 };
-const GAZE_TIP: Record<Size, number> = { sm: 0.45, md: 0.65 };
+/* Keep pupils inside the sclera — sm was overshooting the narrower right eye. */
+/* Cap to the smallest md eye (pill 6×6 / pupil 2.75 → ~1.6px room). */
+const GAZE_MAX: Record<Size, number> = { sm: 1.15, md: 1.45 };
+/* Heart clip eats lateral tip — keep feature slide tiny everywhere. */
+const GAZE_TIP: Record<Size, number> = { sm: 0.25, md: 0.35 };
 
 const UNSET = Symbol("mascot-preview-unset");
 const PreviewPrefsCtx = createContext<MascotPrefs | typeof UNSET>(UNSET);

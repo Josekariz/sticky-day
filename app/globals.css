@@ -57,7 +57,7 @@
   --clip-circle: ellipse(50% 50% at 50% 50%);
   --clip-pill: inset(0 round 999px);
   --clip-heart: polygon(50.0% 19.8%, 50.0% 19.2%, 50.4% 17.5%, 51.2% 14.9%, 52.8% 11.7%, 55.2% 8.3%, 58.6% 5.3%, 62.8% 2.9%, 67.7% 1.5%, 73.1% 1.5%, 78.7% 2.9%, 84.3% 5.7%, 89.4% 9.8%, 93.8% 15.0%, 97.2% 21.0%, 99.3% 27.4%, 100.0% 34.1%, 99.3% 40.7%, 97.2% 47.1%, 93.8% 53.0%, 89.4% 58.6%, 84.3% 63.8%, 78.7% 68.6%, 73.1% 73.1%, 67.7% 77.4%, 62.8% 81.5%, 58.6% 85.4%, 55.2% 89.0%, 52.8% 92.1%, 51.2% 94.8%, 50.4% 96.8%, 50.0% 98.1%, 50.0% 98.5%, 50.0% 98.1%, 49.6% 96.8%, 48.8% 94.8%, 47.2% 92.1%, 44.8% 89.0%, 41.4% 85.4%, 37.2% 81.5%, 32.3% 77.4%, 26.9% 73.1%, 21.3% 68.6%, 15.7% 63.8%, 10.6% 58.6%, 6.2% 53.0%, 2.8% 47.1%, 0.7% 40.7%, 0.0% 34.1%, 0.7% 27.4%, 2.8% 21.0%, 6.2% 15.0%, 10.6% 9.8%, 15.7% 5.7%, 21.3% 2.9%, 26.9% 1.5%, 32.3% 1.5%, 37.2% 2.9%, 41.4% 5.3%, 44.8% 8.3%, 47.2% 11.7%, 48.8% 14.9%, 49.6% 17.5%, 50.0% 19.2%);
-  /* Plumper mascot heart — shorter tip, fuller lobes (notes keep --clip-heart). */
+  /* Plumper mascot heart — shallow cleft so eyes aren't eaten (notes keep --clip-heart). */
   --clip-heart-mascot: polygon(
     50% 88%,
     12% 58%,
@@ -66,9 +66,9 @@
     8% 12%,
     20% 5%,
     34% 6%,
-    44% 16%,
-    50% 28%,
-    56% 16%,
+    44% 14%,
+    50% 20%,
+    56% 14%,
     66% 6%,
     80% 5%,
     92% 12%,
@@ -537,6 +537,13 @@ html[data-booted] #boot-splash {
   place-items: center;
   flex-shrink: 0;
   overflow: visible;
+  /* Headings use Caveat + tall line-height — don't let that warp the eyes. */
+  font-family: system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
 }
 
 .letter-sticky-face {
@@ -573,9 +580,9 @@ html[data-booted] #boot-splash {
   will-change: transform;
 }
 
-/* Heart tip is empty — smaller face parked in the lobes (gaze owns features transform). */
+/* Heart cleft clips anything near the top-center — sit the face below the V. */
 .letter-sticky-face[data-shape="heart"] .letter-sticky-features {
-  margin-top: -18%;
+  margin-top: 6%;
 }
 .letter-sticky-face[data-shape="heart"][data-size="sm"] .letter-sticky-gaze {
   gap: 1.5px;
@@ -584,13 +591,9 @@ html[data-booted] #boot-splash {
   width: 5.5px;
   height: 5.5px;
 }
-.letter-sticky-face[data-shape="heart"][data-size="sm"] .letter-sticky-eye:last-child {
-  width: 5px;
-  height: 5.5px;
-}
 .letter-sticky-face[data-shape="heart"][data-size="sm"] .letter-sticky-pupil {
-  width: 2.75px;
-  height: 2.75px;
+  width: 2.5px;
+  height: 2.5px;
 }
 .letter-sticky-face[data-shape="heart"][data-size="sm"] .letter-sticky-smile {
   width: 5.5px;
@@ -603,13 +606,9 @@ html[data-booted] #boot-splash {
   width: 6.5px;
   height: 6.5px;
 }
-.letter-sticky-face[data-shape="heart"][data-size="md"] .letter-sticky-eye:last-child {
-  width: 6px;
-  height: 6.5px;
-}
 .letter-sticky-face[data-shape="heart"][data-size="md"] .letter-sticky-pupil {
-  width: 3.25px;
-  height: 3.25px;
+  width: 3px;
+  height: 3px;
 }
 .letter-sticky-face[data-shape="heart"][data-size="md"] .letter-sticky-smile {
   width: 7px;
@@ -621,27 +620,22 @@ html[data-booted] #boot-splash {
   align-items: center;
 }
 
-/* Slightly lopsided ovals — reads hand-drawn, not UI chrome. */
+/* Matched pair — tiny size makes “hand-drawn” lopsidedness read as a broken eye. */
 .letter-sticky-eye {
   position: relative;
   flex-shrink: 0;
   overflow: hidden;
-  border-radius: 48% 52% 50% 50% / 52% 48% 52% 48%;
+  border-radius: 50%;
   background: var(--clipboard-paper);
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--ink) 18%, transparent);
   transform-origin: center;
-}
-
-.letter-sticky-eye:last-child {
-  border-radius: 52% 46% 54% 48% / 48% 54% 46% 52%;
-  transform: rotate(4deg);
 }
 
 .letter-sticky-pupil {
   position: absolute;
   top: 50%;
   left: 50%;
-  border-radius: 46% 54%;
+  border-radius: 50%;
   background: var(--ink);
   transform: translate(-50%, -50%);
 }
@@ -666,16 +660,12 @@ html[data-booted] #boot-splash {
   gap: 2px;
 }
 .letter-sticky-face[data-size="sm"] .letter-sticky-eye {
-  width: 7px;
-  height: 7px;
-}
-.letter-sticky-face[data-size="sm"] .letter-sticky-eye:last-child {
   width: 6.5px;
-  height: 7px;
+  height: 6.5px;
 }
 .letter-sticky-face[data-size="sm"] .letter-sticky-pupil {
-  width: 3.5px;
-  height: 3.5px;
+  width: 2.75px;
+  height: 2.75px;
 }
 .letter-sticky-face[data-size="sm"] .letter-sticky-smile {
   width: 7px;
@@ -693,18 +683,45 @@ html[data-booted] #boot-splash {
   width: 8px;
   height: 8px;
 }
-.letter-sticky-face[data-size="md"] .letter-sticky-eye:last-child {
-  width: 7.5px;
-  height: 8.5px;
-}
 .letter-sticky-face[data-size="md"] .letter-sticky-pupil {
-  width: 4px;
-  height: 4px;
+  width: 3.5px;
+  height: 3.5px;
 }
 .letter-sticky-face[data-size="md"] .letter-sticky-smile {
   width: 9px;
   height: 4.5px;
   margin-top: 1px;
+}
+
+/* Pill is short — shrink the face stack so the smile stays inside the clip. */
+.letter-sticky-face[data-shape="pill"] .letter-sticky-features {
+  gap: 0.5px;
+}
+.letter-sticky-face[data-shape="pill"][data-size="sm"] .letter-sticky-eye {
+  width: 5px;
+  height: 5px;
+}
+.letter-sticky-face[data-shape="pill"][data-size="sm"] .letter-sticky-pupil {
+  width: 2.25px;
+  height: 2.25px;
+}
+.letter-sticky-face[data-shape="pill"][data-size="sm"] .letter-sticky-smile {
+  width: 6px;
+  height: 2.5px;
+  margin-top: 0;
+}
+.letter-sticky-face[data-shape="pill"][data-size="md"] .letter-sticky-eye {
+  width: 6px;
+  height: 6px;
+}
+.letter-sticky-face[data-shape="pill"][data-size="md"] .letter-sticky-pupil {
+  width: 2.75px;
+  height: 2.75px;
+}
+.letter-sticky-face[data-shape="pill"][data-size="md"] .letter-sticky-smile {
+  width: 7.5px;
+  height: 3px;
+  margin-top: 0;
 }
 
 /*

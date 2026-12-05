@@ -279,7 +279,7 @@ export function SummaryView({
         <section className="flex flex-col gap-3">
           <h2 className="flex items-center font-hand text-2xl font-semibold text-fg">
             Something to read
-            <StickyWatcher className="ml-1.5" />
+            <StickyWatcher size="md" className="ml-1.5" />
           </h2>
           <p className="text-[17px] leading-[1.6] text-fg">{s.read}</p>
         </section>
