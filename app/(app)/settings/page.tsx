@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { parseMascotPrefs } from "@/lib/core/mascot";
 import { parseShape } from "@/lib/core/types";
 import { SettingsPanels } from "@/components/profile/SettingsPanels";
 
@@ -13,12 +14,13 @@ export default async function SettingsPage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("summary_time, default_shape")
+    .select("summary_time, default_shape, mascot_mode, mascot_shape")
     .eq("id", userId)
     .maybeSingle();
 
   const summaryTime: string = String(profile?.summary_time ?? "18:00");
   const defaultShape = parseShape(profile?.default_shape);
+  const mascot = parseMascotPrefs(profile?.mascot_mode, profile?.mascot_shape);
 
   return (
     <main className="mx-auto flex w-full max-w-lg flex-col gap-6">
@@ -31,6 +33,7 @@ export default async function SettingsPage() {
         userId={userId}
         summaryTime={summaryTime}
         defaultShape={defaultShape}
+        mascot={mascot}
       />
     </main>
   );

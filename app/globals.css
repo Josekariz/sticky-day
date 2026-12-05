@@ -57,6 +57,25 @@
   --clip-circle: ellipse(50% 50% at 50% 50%);
   --clip-pill: inset(0 round 999px);
   --clip-heart: polygon(50.0% 19.8%, 50.0% 19.2%, 50.4% 17.5%, 51.2% 14.9%, 52.8% 11.7%, 55.2% 8.3%, 58.6% 5.3%, 62.8% 2.9%, 67.7% 1.5%, 73.1% 1.5%, 78.7% 2.9%, 84.3% 5.7%, 89.4% 9.8%, 93.8% 15.0%, 97.2% 21.0%, 99.3% 27.4%, 100.0% 34.1%, 99.3% 40.7%, 97.2% 47.1%, 93.8% 53.0%, 89.4% 58.6%, 84.3% 63.8%, 78.7% 68.6%, 73.1% 73.1%, 67.7% 77.4%, 62.8% 81.5%, 58.6% 85.4%, 55.2% 89.0%, 52.8% 92.1%, 51.2% 94.8%, 50.4% 96.8%, 50.0% 98.1%, 50.0% 98.5%, 50.0% 98.1%, 49.6% 96.8%, 48.8% 94.8%, 47.2% 92.1%, 44.8% 89.0%, 41.4% 85.4%, 37.2% 81.5%, 32.3% 77.4%, 26.9% 73.1%, 21.3% 68.6%, 15.7% 63.8%, 10.6% 58.6%, 6.2% 53.0%, 2.8% 47.1%, 0.7% 40.7%, 0.0% 34.1%, 0.7% 27.4%, 2.8% 21.0%, 6.2% 15.0%, 10.6% 9.8%, 15.7% 5.7%, 21.3% 2.9%, 26.9% 1.5%, 32.3% 1.5%, 37.2% 2.9%, 41.4% 5.3%, 44.8% 8.3%, 47.2% 11.7%, 48.8% 14.9%, 49.6% 17.5%, 50.0% 19.2%);
+  /* Plumper mascot heart — shorter tip, fuller lobes (notes keep --clip-heart). */
+  --clip-heart-mascot: polygon(
+    50% 88%,
+    12% 58%,
+    2% 38%,
+    2% 24%,
+    8% 12%,
+    20% 5%,
+    34% 6%,
+    44% 16%,
+    50% 28%,
+    56% 16%,
+    66% 6%,
+    80% 5%,
+    92% 12%,
+    98% 24%,
+    98% 38%,
+    88% 58%
+  );
   --shape-shadow: rgba(0,0,0,0.3);
 }
 
@@ -136,16 +155,28 @@ summary:focus-visible {
   --paper-lo: color-mix(in oklch, var(--paper) 93%, black);
   --paper-fold: color-mix(in oklch, var(--paper) 78%, black);
   background-image: linear-gradient(180deg, var(--paper-hi) 0%, var(--paper) 14%, var(--paper-lo) 100%);
+  /* Light idle: neutral lift only — paper-tinted bloom made neon yellow look selected. */
   box-shadow:
-    0 0 0 1px color-mix(in oklch, var(--paper) 35%, transparent),
-    0 0 26px color-mix(in oklch, var(--paper) 55%, transparent),
-    0 12px 20px -10px rgba(0,0,0,0.35);
+    0 0 0 1px rgba(31, 29, 26, 0.08),
+    0 8px 14px -8px rgba(31, 29, 26, 0.22);
 }
 .sticky-note:hover {
   box-shadow:
     0 0 0 1px color-mix(in oklch, var(--paper) 45%, transparent),
-    0 0 48px color-mix(in oklch, var(--paper) 85%, transparent),
+    0 0 36px color-mix(in oklch, var(--paper) 70%, transparent),
     0 16px 24px -10px rgba(0,0,0,0.4);
+}
+.dark .sticky-note {
+  box-shadow:
+    0 0 0 1px color-mix(in oklch, var(--paper) 35%, transparent),
+    0 0 18px color-mix(in oklch, var(--paper) 42%, transparent),
+    0 12px 20px -10px rgba(0,0,0,0.45);
+}
+.dark .sticky-note:hover {
+  box-shadow:
+    0 0 0 1px color-mix(in oklch, var(--paper) 45%, transparent),
+    0 0 40px color-mix(in oklch, var(--paper) 75%, transparent),
+    0 16px 24px -10px rgba(0,0,0,0.5);
 }
 
 /* Inline About / Privacy links — readable on paper, neon on the dark board */
@@ -216,11 +247,22 @@ summary:focus-visible {
   pointer-events: none;
 }
 
-/* Open-note scrim: dim + blur (RN/Material modal sheet). Skip blur when reduced. */
+/* Open-note scrim: dim + blur (RN/Material modal sheet). Skip blur when reduced.
+   Light gets a denser veil so board paper doesn't ghost through the dialog. */
 .pickup-scrim {
   background: color-mix(in oklab, black 42%, transparent);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
+}
+html:not(.dark) .pickup-scrim {
+  background: color-mix(in oklab, black 48%, transparent);
+}
+/* Dialog uses Tailwind shadow — drop the paper bloom so neon doesn't halo twice. */
+.pickup-scrim .sticky-note {
+  box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.4);
+}
+.pickup-scrim .sticky-note:hover {
+  box-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.4);
 }
 @media (prefers-reduced-transparency: reduce) {
   .pickup-scrim {
@@ -283,7 +325,7 @@ summary:focus-visible {
 .note-root:hover .note-paper {
   box-shadow:
     0 0 0 1px color-mix(in oklch, var(--paper) 45%, transparent),
-    0 0 48px color-mix(in oklch, var(--paper) 85%, transparent),
+    0 0 36px color-mix(in oklch, var(--paper) 70%, transparent),
     0 16px 24px -10px rgba(0,0,0,0.4);
 }
 
@@ -318,16 +360,16 @@ summary:focus-visible {
 .note-root:not([data-shape="square"]) .note-glow {
   filter:
     var(--note-tint)
-    drop-shadow(0 0 1px color-mix(in oklch, var(--paper) 50%, transparent))
-    drop-shadow(0 0 12px color-mix(in oklch, var(--paper) 55%, transparent))
-    drop-shadow(0 10px 8px var(--shape-shadow));
+    drop-shadow(0 0 1px color-mix(in oklch, var(--paper) 40%, transparent))
+    drop-shadow(0 0 8px color-mix(in oklch, var(--paper) 35%, transparent))
+    drop-shadow(0 8px 6px var(--shape-shadow));
 }
 .note-root:not([data-shape="square"]):hover .note-glow {
   filter:
     var(--note-tint)
-    drop-shadow(0 0 1px color-mix(in oklch, var(--paper) 60%, transparent))
-    drop-shadow(0 0 22px color-mix(in oklch, var(--paper) 85%, transparent))
-    drop-shadow(0 14px 10px var(--shape-shadow));
+    drop-shadow(0 0 1px color-mix(in oklch, var(--paper) 55%, transparent))
+    drop-shadow(0 0 18px color-mix(in oklch, var(--paper) 70%, transparent))
+    drop-shadow(0 12px 8px var(--shape-shadow));
 }
 
 /* Touch/PWA: one cheap shadow. Multi-layer drop-shadows jank while dragging. */
@@ -484,5 +526,286 @@ html[data-booted] #boot-splash {
   transform: rotate(-5deg);
   box-shadow: inset 0 1.1rem 0 #e4ee2a;
   clip-path: polygon(0 0, 100% 0, 100% 78%, 78% 100%, 0 100%);
+}
+
+/* Tiny watcher sticky — solid paper so color can ease (gradients don't interpolate).
+   Outline comes from clip-path (--shape-clip); no border-radius so heart/circle read.
+   Layout lives on .letter-sticky-slot (fixed size); the face only paints + transforms. */
+.letter-sticky-slot {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.letter-sticky-face {
+  --paper-fold: color-mix(in oklch, var(--paper) 78%, black);
+  background-color: var(--paper);
+  transition:
+    background-color 1.6s ease-in-out,
+    filter 1.6s ease-in-out;
+  /* Lift only — no ink outline. */
+  filter: drop-shadow(0 2px 3px rgba(31, 29, 26, 0.18));
+}
+
+.dark .letter-sticky-face {
+  filter:
+    drop-shadow(0 0 12px color-mix(in oklch, var(--paper) 65%, transparent))
+    drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+}
+
+/* Celebrate hops here — keeps filter off the animated node (smoother). */
+.letter-sticky-bob {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(-4deg) translate3d(0, 0, 0);
+  transform-origin: 50% 100%;
+}
+
+.letter-sticky-features {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  will-change: transform;
+}
+
+/* Heart tip is empty — smaller face parked in the lobes (gaze owns features transform). */
+.letter-sticky-face[data-shape="heart"] .letter-sticky-features {
+  margin-top: -18%;
+}
+.letter-sticky-face[data-shape="heart"][data-size="sm"] .letter-sticky-gaze {
+  gap: 1.5px;
+}
+.letter-sticky-face[data-shape="heart"][data-size="sm"] .letter-sticky-eye {
+  width: 5.5px;
+  height: 5.5px;
+}
+.letter-sticky-face[data-shape="heart"][data-size="sm"] .letter-sticky-eye:last-child {
+  width: 5px;
+  height: 5.5px;
+}
+.letter-sticky-face[data-shape="heart"][data-size="sm"] .letter-sticky-pupil {
+  width: 2.75px;
+  height: 2.75px;
+}
+.letter-sticky-face[data-shape="heart"][data-size="sm"] .letter-sticky-smile {
+  width: 5.5px;
+  height: 2.75px;
+}
+.letter-sticky-face[data-shape="heart"][data-size="md"] .letter-sticky-gaze {
+  gap: 2px;
+}
+.letter-sticky-face[data-shape="heart"][data-size="md"] .letter-sticky-eye {
+  width: 6.5px;
+  height: 6.5px;
+}
+.letter-sticky-face[data-shape="heart"][data-size="md"] .letter-sticky-eye:last-child {
+  width: 6px;
+  height: 6.5px;
+}
+.letter-sticky-face[data-shape="heart"][data-size="md"] .letter-sticky-pupil {
+  width: 3.25px;
+  height: 3.25px;
+}
+.letter-sticky-face[data-shape="heart"][data-size="md"] .letter-sticky-smile {
+  width: 7px;
+  height: 3.5px;
+}
+
+.letter-sticky-gaze {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Slightly lopsided ovals — reads hand-drawn, not UI chrome. */
+.letter-sticky-eye {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 48% 52% 50% 50% / 52% 48% 52% 48%;
+  background: var(--clipboard-paper);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--ink) 18%, transparent);
+  transform-origin: center;
+}
+
+.letter-sticky-eye:last-child {
+  border-radius: 52% 46% 54% 48% / 48% 54% 46% 52%;
+  transform: rotate(4deg);
+}
+
+.letter-sticky-pupil {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 46% 54%;
+  background: var(--ink);
+  transform: translate(-50%, -50%);
+}
+
+.letter-sticky-smile {
+  flex-shrink: 0;
+  border: 1.5px solid var(--ink);
+  border-top: none;
+  border-left-width: 1.25px;
+  border-right-width: 1.75px;
+  border-radius: 0 0 70% 80%;
+  opacity: 0.92;
+  pointer-events: none;
+  transform: rotate(-6deg);
+  transform-origin: 50% 0%;
+}
+
+.letter-sticky-face[data-size="sm"] .letter-sticky-features {
+  gap: 1px;
+}
+.letter-sticky-face[data-size="sm"] .letter-sticky-gaze {
+  gap: 2px;
+}
+.letter-sticky-face[data-size="sm"] .letter-sticky-eye {
+  width: 7px;
+  height: 7px;
+}
+.letter-sticky-face[data-size="sm"] .letter-sticky-eye:last-child {
+  width: 6.5px;
+  height: 7px;
+}
+.letter-sticky-face[data-size="sm"] .letter-sticky-pupil {
+  width: 3.5px;
+  height: 3.5px;
+}
+.letter-sticky-face[data-size="sm"] .letter-sticky-smile {
+  width: 7px;
+  height: 3.5px;
+  margin-top: 0.5px;
+}
+
+.letter-sticky-face[data-size="md"] .letter-sticky-features {
+  gap: 1.5px;
+}
+.letter-sticky-face[data-size="md"] .letter-sticky-gaze {
+  gap: 3px;
+}
+.letter-sticky-face[data-size="md"] .letter-sticky-eye {
+  width: 8px;
+  height: 8px;
+}
+.letter-sticky-face[data-size="md"] .letter-sticky-eye:last-child {
+  width: 7.5px;
+  height: 8.5px;
+}
+.letter-sticky-face[data-size="md"] .letter-sticky-pupil {
+  width: 4px;
+  height: 4px;
+}
+.letter-sticky-face[data-size="md"] .letter-sticky-smile {
+  width: 9px;
+  height: 4.5px;
+  margin-top: 1px;
+}
+
+/*
+  Celebrate: whole sticky hops (bob wraps paper). Gentle squash — no cartoon snap.
+  Filter stays on .face so the hop stays compositor-friendly.
+*/
+@keyframes letter-sticky-celebrate {
+  0% {
+    transform: rotate(-4deg) translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  18% {
+    transform: rotate(-4deg) translate3d(0, 2px, 0) scale3d(1.12, 0.88, 1);
+  }
+  42% {
+    transform: rotate(-6deg) translate3d(0, -11px, 0) scale3d(0.94, 1.08, 1);
+  }
+  58% {
+    transform: rotate(-3deg) translate3d(0, -9px, 0) scale3d(1, 1, 1);
+  }
+  78% {
+    transform: rotate(-4deg) translate3d(0, 1px, 0) scale3d(1.08, 0.92, 1);
+  }
+  100% {
+    transform: rotate(-4deg) translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes letter-sticky-squint {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  18% {
+    transform: scaleY(0.45);
+  }
+  42%,
+  58% {
+    transform: scaleY(0.55);
+  }
+  78% {
+    transform: scaleY(0.85);
+  }
+}
+
+@keyframes letter-sticky-grin {
+  0%,
+  100% {
+    transform: rotate(-6deg) scaleX(1) scaleY(1);
+  }
+  18% {
+    transform: rotate(-6deg) scaleX(0.85) scaleY(0.7);
+  }
+  42%,
+  58% {
+    transform: rotate(-5deg) scaleX(1.3) scaleY(1.2);
+  }
+  78% {
+    transform: rotate(-6deg) scaleX(1.1) scaleY(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .letter-sticky-bob.is-celebrating {
+    animation: letter-sticky-celebrate 0.85s cubic-bezier(0.22, 0.9, 0.28, 1) 1;
+  }
+
+  .letter-sticky-bob.is-celebrating .letter-sticky-eye {
+    animation: letter-sticky-squint 0.85s cubic-bezier(0.33, 0, 0.2, 1) 1;
+  }
+
+  .letter-sticky-bob.is-celebrating .letter-sticky-smile {
+    animation: letter-sticky-grin 0.85s cubic-bezier(0.33, 0, 0.2, 1) 1;
+  }
+}
+
+/* Fold only on square — looks wrong on circle / heart / pill. */
+.letter-sticky-face[data-shape="square"]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  height: 6px;
+  background: linear-gradient(135deg, var(--paper-fold) 0 50%, var(--fold-under, #fbfaf6) 50% 100%);
+  box-shadow: -1px -1px 2px rgba(0, 0, 0, 0.15);
+  pointer-events: none;
+  transition: background 1.6s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .letter-sticky-face,
+  .letter-sticky-face[data-shape="square"]::after,
+  .letter-sticky-bob,
+  .letter-sticky-eye,
+  .letter-sticky-smile {
+    transition: none;
+    animation: none;
+  }
+
+  .letter-sticky-bob {
+    transform: rotate(-4deg);
+  }
 }
 

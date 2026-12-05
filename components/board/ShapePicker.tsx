@@ -12,8 +12,6 @@ const SWATCH_COLOR: Record<NoteShape, PaperColor> = {
   pill: "lavender",
 };
 
-const OPTIONS: ShapeChoice[] = [null, ...NOTE_SHAPES];
-
 type Props = {
   value: ShapeChoice;
   onChange: (choice: ShapeChoice) => void;
@@ -22,6 +20,8 @@ type Props = {
   /** "paper" sits on a sticky note (ink text); "page" sits on the app surface. */
   tone: "paper" | "page";
   label: string;
+  /** Include the Random option (notes). Mascot fixed-mode passes false. */
+  allowRandom?: boolean;
 };
 
 function RandomSwatch() {
@@ -34,24 +34,32 @@ function RandomSwatch() {
   );
 }
 
-export function ShapePicker({ value, onChange, onHover, tone, label }: Props) {
+export function ShapePicker({
+  value,
+  onChange,
+  onHover,
+  tone,
+  label,
+  allowRandom = true,
+}: Props) {
   const text = tone === "paper" ? "text-ink" : "text-fg";
   const soft = tone === "paper" ? "text-ink-soft" : "text-fg-soft";
   const picked = tone === "paper" ? "bg-black/10 ring-2 ring-ink" : "bg-bg ring-2 ring-fg";
+  const options: ShapeChoice[] = allowRandom ? [null, ...NOTE_SHAPES] : [...NOTE_SHAPES];
 
   return (
     <div
       role="radiogroup"
       aria-label={label}
-      className="grid grid-cols-3 gap-1.5 sm:grid-cols-6"
+      className={`grid gap-1.5 ${allowRandom ? "grid-cols-3 sm:grid-cols-6" : "grid-cols-3 sm:grid-cols-5"}`}
       onPointerLeave={() => onHover?.(undefined)}
     >
-      {OPTIONS.map((choice) => {
+      {options.map((choice) => {
         const selected = choice === value;
         const name = choice ? SHAPE_LABELS[choice] : "Random";
         return (
           <button
-            key={name}
+            key={choice ?? "random"}
             type="button"
             role="radio"
             aria-checked={selected}
@@ -60,7 +68,7 @@ export function ShapePicker({ value, onChange, onHover, tone, label }: Props) {
             onFocus={() => onHover?.(choice)}
             onBlur={() => onHover?.(undefined)}
             className={`flex flex-col items-center gap-1.5 rounded-xl px-1 pb-1.5 pt-2.5 ${
-              selected ? picked : "hover:bg-black/5"
+              selected ? picked : tone === "paper" ? "hover:bg-black/5" : "hover:bg-fg/5"
             }`}
           >
             <span className="grid h-10 place-items-center">

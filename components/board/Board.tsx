@@ -11,6 +11,10 @@ type Props = {
   notes: Note[];
   dragging: boolean;
   over: DropTarget; // what the dragged note is over
+  /** Hide this note under the pickup scrim so blur doesn't double-expose it. */
+  openId?: string | null;
+  /** Notes mid-exit — picks done settle vs trash crumple. */
+  exitKinds?: ReadonlyMap<string, "done" | "trash">;
   /** Phone: grow the board when the clipboard column is tucked away. */
   roomy?: boolean;
   onMove: (id: string, x: number, y: number) => void;
@@ -26,6 +30,8 @@ export function Board({
   notes,
   dragging,
   over,
+  openId = null,
+  exitKinds,
   roomy = false,
   onMove,
   onOpen,
@@ -58,6 +64,8 @@ export function Board({
             note={n}
             board={boardRef}
             over={over}
+            hidden={n.id === openId}
+            exitAs={exitKinds?.get(n.id) ?? "leave"}
             onMove={onMove}
             onOpen={onOpen}
             onDone={onDone}

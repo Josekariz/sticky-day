@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { paperVar, type Note } from "@/lib/core/types";
 import { writtenCaption } from "@/lib/core/date";
 import type { StoredSummary } from "@/lib/ai/tasks/summarize";
-import { summaryStory } from "@/lib/ai/tasks/summarize";
+import { summarySnippet } from "@/lib/ai/tasks/summarize";
 import { useModalHistory } from "@/components/useModalHistory";
 
 export const TRAY_MESH = {
@@ -23,7 +23,7 @@ type Props = {
 export function DoneTray({ notes, armed, initialSummary, onPutBack }: Props) {
   const [open, setOpen] = useState(false);
   useModalHistory(open, () => setOpen(false));
-  const recap = initialSummary ? summaryStory(initialSummary) : null;
+  const recap = initialSummary ? summarySnippet(initialSummary) : null;
   const stack = notes.slice(-6); // never draw more than six sheets
   const worked = notes.reduce((s, n) => s + (n.actualMinutes ?? 0), 0);
 
@@ -47,22 +47,32 @@ export function DoneTray({ notes, armed, initialSummary, onPutBack }: Props) {
 
         {/* the stacked sheets, oldest at the bottom */}
         <div className="absolute inset-x-5 bottom-11 h-20">
-          {stack.map((n, i) => (
-            <div
-              key={n.id}
-              className="absolute inset-x-0 flex h-14 items-start rounded-sm px-2 pt-1 shadow-[0_1px_2px_rgba(0,0,0,0.3)]"
-              style={{
-                backgroundColor: paperVar(n.color),
-                bottom: i * 6,
-                left: (i % 2 ? 3 : -3),
-                right: (i % 2 ? -3 : 3),
-                rotate: `${((i % 3) - 1) * 2}deg`,
-                zIndex: i,
-              }}
-            >
-              <span className="truncate font-hand text-sm font-semibold leading-none text-ink/80">{n.title}</span>
-            </div>
-          ))}
+          <AnimatePresence initial={false}>
+            {stack.map((n, i) => (
+              <motion.div
+                key={n.id}
+                className="absolute inset-x-0 flex h-14 items-start rounded-sm px-2 pt-1 shadow-[0_1px_2px_rgba(0,0,0,0.3)]"
+                style={{
+                  backgroundColor: paperVar(n.color),
+                  bottom: i * 6,
+                  left: i % 2 ? 3 : -3,
+                  right: i % 2 ? -3 : 3,
+                  zIndex: i,
+                }}
+                initial={{ opacity: 0, scale: 0.82, y: -14, rotate: -4 }}
+                animate={{
+                  opacity: 1,
+                  scale: 1,
+                  y: 0,
+                  rotate: ((i % 3) - 1) * 2,
+                }}
+                exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.15 } }}
+                transition={{ type: "spring", stiffness: 380, damping: 26, mass: 0.7 }}
+              >
+                <span className="truncate font-hand text-sm font-semibold leading-none text-ink/80">{n.title}</span>
+              </motion.div>
+            ))}
+          </AnimatePresence>
         </div>
 
         {/* front lip, sits over the sheets */}
