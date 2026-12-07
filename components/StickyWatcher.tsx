@@ -47,6 +47,24 @@ const GAZE_MAX: Record<Size, number> = { sm: 1.15, md: 1.45 };
 /* Heart clip eats lateral tip — keep feature slide tiny everywhere. */
 const GAZE_TIP: Record<Size, number> = { sm: 0.25, md: 0.35 };
 
+/** One-shot swivels on the turn layer while a focus timer runs; weights favour the small ones. */
+type Gesture = "peek-left" | "peek-right" | "tilt" | "spin";
+const GESTURES: { gesture: Gesture; weight: number }[] = [
+  { gesture: "peek-left", weight: 30 },
+  { gesture: "peek-right", weight: 30 },
+  { gesture: "tilt", weight: 25 },
+  { gesture: "spin", weight: 15 },
+];
+
+function pickGesture(): Gesture {
+  let roll = Math.random() * GESTURES.reduce((sum, g) => sum + g.weight, 0);
+  for (const g of GESTURES) {
+    roll -= g.weight;
+    if (roll <= 0) return g.gesture;
+  }
+  return "tilt";
+}
+
 const UNSET = Symbol("mascot-preview-unset");
 const PreviewPrefsCtx = createContext<MascotPrefs | typeof UNSET>(UNSET);
 /** Layout prefs — prop-driven so SSR and hydrate match (not module mutable state). */
@@ -226,52 +244,95 @@ function useSessionRefreshShape(): NoteShape {
 }
 
 /**
- * Shared pointer → one rAF flush for every watcher (no per-move layout thrash).
+ * Shared pointer → one rAF loop for every watcher (no per-move layout thrash).
+ * Eyes and head ease toward the same goal at different speeds: eyes lead, the sticker follows.
  * @see https://web.dev/articles/animations-and-performance
  */
-type GazeTarget = {
+type GazeEls = {
   shell: HTMLElement;
+  /** Gets --gaze-x/--gaze-y; tilts face, edge and back together so they never intersect. */
+  tilt: HTMLElement;
   pupils: (HTMLSpanElement | null)[];
   features: HTMLElement | null;
   max: number;
   tip: number;
 };
 
+type GazeTarget = GazeEls & {
+  goalX: number;
+  goalY: number;
+  eyeX: number;
+  eyeY: number;
+  headX: number;
+  headY: number;
+};
+
 const gazeTargets = new Set<GazeTarget>();
 let pointerX = 0;
 let pointerY = 0;
+let pointerDirty = false;
 let gazeRaf = 0;
+let lastFrame = 0;
 let gazeListening = false;
 let glanceTimer = 0;
 
 /** No pointer movement for this long → the sticky starts glancing around on its own. */
 const IDLE_GLANCE_MS = 2500;
+/** Easing time constants (ms) — smaller is snappier. */
+const EYE_EASE_MS = 70;
+const HEAD_EASE_MS = 240;
 
-/** nx/ny in -1..1. Pupils + features move; the face tilts and its sheen slides via CSS vars. */
-function applyGaze(t: GazeTarget, nx: number, ny: number) {
-  const pupil = `translate(calc(-50% + ${nx * t.max}px), calc(-50% + ${ny * t.max}px))`;
+function applyGaze(t: GazeTarget) {
+  const pupil = `translate(calc(-50% + ${t.eyeX * t.max}px), calc(-50% + ${t.eyeY * t.max}px))`;
   for (const p of t.pupils) {
     if (p) p.style.transform = pupil;
   }
   if (t.features) {
-    t.features.style.transform = `translate(${nx * t.tip}px, ${ny * t.tip}px)`;
+    t.features.style.transform = `translate(${t.eyeX * t.tip}px, ${t.eyeY * t.tip}px)`;
   }
-  t.shell.style.setProperty("--gaze-x", nx.toFixed(3));
-  t.shell.style.setProperty("--gaze-y", ny.toFixed(3));
+  t.tilt.style.setProperty("--gaze-x", t.headX.toFixed(3));
+  t.tilt.style.setProperty("--gaze-y", t.headY.toFixed(3));
 }
 
-function flushGaze() {
-  gazeRaf = 0;
-  if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+/** Moves `from` toward `to` frame-rate independently; snaps once close enough. */
+function ease(from: number, to: number, k: number) {
+  const next = from + (to - from) * k;
+  return Math.abs(to - next) < 0.002 ? to : next;
+}
 
+function stepGaze(now: number) {
+  gazeRaf = 0;
+  if (document.visibilityState === "hidden") return;
+  const dt = Math.min(64, now - lastFrame);
+  lastFrame = now;
+  const eyeK = 1 - Math.exp(-dt / EYE_EASE_MS);
+  const headK = 1 - Math.exp(-dt / HEAD_EASE_MS);
+
+  let moving = false;
   for (const t of gazeTargets) {
-    const r = t.shell.getBoundingClientRect();
-    const cx = r.left + r.width / 2;
-    const cy = r.top + r.height / 2;
-    const nx = Math.max(-1, Math.min(1, (pointerX - cx) / 150));
-    const ny = Math.max(-1, Math.min(1, (pointerY - cy) / 150));
-    applyGaze(t, nx, ny);
+    if (pointerDirty) {
+      const r = t.shell.getBoundingClientRect();
+      t.goalX = Math.max(-1, Math.min(1, (pointerX - (r.left + r.width / 2)) / 150));
+      t.goalY = Math.max(-1, Math.min(1, (pointerY - (r.top + r.height / 2)) / 150));
+    }
+    t.eyeX = ease(t.eyeX, t.goalX, eyeK);
+    t.eyeY = ease(t.eyeY, t.goalY, eyeK);
+    t.headX = ease(t.headX, t.goalX, headK);
+    t.headY = ease(t.headY, t.goalY, headK);
+    applyGaze(t);
+    if (t.headX !== t.goalX || t.headY !== t.goalY || t.eyeX !== t.goalX || t.eyeY !== t.goalY) {
+      moving = true;
+    }
   }
+  pointerDirty = false;
+  // Loop only while something is still easing — idle costs nothing.
+  if (moving) gazeRaf = window.requestAnimationFrame(stepGaze);
+}
+
+function startGaze() {
+  if (gazeRaf) return;
+  lastFrame = performance.now();
+  gazeRaf = window.requestAnimationFrame(stepGaze);
 }
 
 function scheduleGlance(delay: number) {
@@ -286,7 +347,11 @@ function glance() {
     const centre = Math.random() < 0.3;
     const nx = centre ? 0 : (Math.random() * 2 - 1) * 0.8;
     const ny = centre ? 0 : (Math.random() * 2 - 1) * 0.6;
-    for (const t of gazeTargets) applyGaze(t, nx, ny);
+    for (const t of gazeTargets) {
+      t.goalX = nx;
+      t.goalY = ny;
+    }
+    startGaze();
   }
   scheduleGlance(1800 + Math.random() * 2600);
 }
@@ -294,11 +359,13 @@ function glance() {
 function onPointerMove(e: PointerEvent) {
   pointerX = e.clientX;
   pointerY = e.clientY;
-  if (!gazeRaf) gazeRaf = window.requestAnimationFrame(flushGaze);
+  pointerDirty = true;
+  startGaze();
   scheduleGlance(IDLE_GLANCE_MS);
 }
 
-function subscribeGazeTarget(target: GazeTarget) {
+function subscribeGazeTarget(els: GazeEls) {
+  const target: GazeTarget = { ...els, goalX: 0, goalY: 0, eyeX: 0, eyeY: 0, headX: 0, headY: 0 };
   gazeTargets.add(target);
   if (!gazeListening && typeof window !== "undefined") {
     gazeListening = true;
@@ -314,7 +381,7 @@ function subscribeGazeTarget(target: GazeTarget) {
 
 /**
  * Mini sticky face — googly gaze with a 3D tilt and sheen, breathing and blinking,
- * celebrate on board wins, think-loop while AI waits, work-nod while a focus timer runs.
+ * celebrate on board wins, think-loop while AI waits, work groove + swivels while a focus timer runs.
  * Shape from mascot prefs: refresh (random per load) or fixed.
  */
 export function StickyWatcher({
@@ -330,13 +397,15 @@ export function StickyWatcher({
   const prefs = useMascotPrefs();
   const shellRef = useRef<HTMLSpanElement>(null);
   const bobRef = useRef<HTMLSpanElement>(null);
+  const tiltRef = useRef<HTMLSpanElement>(null);
   const featuresRef = useRef<HTMLSpanElement>(null);
   const pupilRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const [colorIndex, setColorIndex] = useState(0);
   const [motionOk, setMotionOk] = useState(false);
-  const [celebrate, setCelebrate] = useState(0);
   const [celebrating, setCelebrating] = useState(false);
   const [inView, setInView] = useState(true);
+  const [gesture, setGesture] = useState<Gesture | null>(null);
+  const [blink, setBlink] = useState<"single" | "double" | null>(null);
   const thinking = useMascotThinking();
   const working = useMascotWorking();
   const refreshShape = useSessionRefreshShape();
@@ -345,6 +414,30 @@ export function StickyWatcher({
     prefs.mode === "fixed" ? (prefs.shape ?? "square") : refreshShape;
   const showThinking = thinking && motionOk;
   const showWorking = working && motionOk && !showThinking;
+  // Swivels only start while a focus timer runs; with nothing on the go it just looks around and blinks.
+  const canGesture = showWorking && inView && !celebrating;
+  // A swivel already in flight finishes even if the timer stops, so it never snaps back.
+  const turnMotion = celebrating ? "celebrate" : showThinking ? "search" : gesture;
+
+  // Every 6–14s while working, play one gesture; the next is scheduled after it ends.
+  useEffect(() => {
+    if (!canGesture || gesture) return;
+    const id = window.setTimeout(() => setGesture(pickGesture()), 6000 + Math.random() * 8000);
+    return () => window.clearTimeout(id);
+  }, [canGesture, gesture]);
+
+  // Celebrate and think take over the turn layer — drop any pending swivel instead of replaying it after.
+  if ((celebrating || showThinking) && gesture) setGesture(null);
+
+  // Blinks land at uneven gaps (2–6.5s), with the odd double blink — a fixed beat reads as a clock.
+  useEffect(() => {
+    if (!motionOk || !inView || celebrating || blink) return;
+    const id = window.setTimeout(
+      () => setBlink(Math.random() < 0.2 ? "double" : "single"),
+      2000 + Math.random() * 4500,
+    );
+    return () => window.clearTimeout(id);
+  }, [motionOk, inView, celebrating, blink]);
   // Keep classes in React className — colour-cycle re-renders were wiping classList toggles.
   const bobClass = [
     "letter-sticky-bob",
@@ -362,8 +455,6 @@ export function StickyWatcher({
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
   }, []);
-
-  useEffect(() => subscribeCelebrate(setCelebrate), []);
 
   // Pause colour + gaze work when off-screen.
   useEffect(() => {
@@ -386,31 +477,30 @@ export function StickyWatcher({
   }, [showThinking, showWorking, celebrating]);
 
   // One-shot celebrate on the bobber (transform only — filter stays on the face).
+  // Drop + re-add a frame later so a second celebrate mid-hop restarts cleanly. Ends via onAnimationEnd.
   useEffect(() => {
-    if (!celebrate || !motionOk) return;
-    const el = bobRef.current;
-    // Drop + re-add so a second celebrate mid-hop restarts cleanly.
-    setCelebrating(false);
-    const start = window.requestAnimationFrame(() => setCelebrating(true));
-    const clear = (e: AnimationEvent) => {
-      if (e.target !== el || e.animationName !== "letter-sticky-celebrate") return;
+    if (!motionOk) return;
+    let frame = 0;
+    const unsubscribe = subscribeCelebrate(() => {
       setCelebrating(false);
-    };
-    el?.addEventListener("animationend", clear);
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => setCelebrating(true));
+    });
     return () => {
-      window.cancelAnimationFrame(start);
-      el?.removeEventListener("animationend", clear);
-      setCelebrating(false);
+      unsubscribe();
+      window.cancelAnimationFrame(frame);
     };
-  }, [celebrate, motionOk]);
+  }, [motionOk]);
 
   // Shared rAF gaze: pupils track hard; features (eyes+smile) tip lightly.
   useEffect(() => {
     if (!motionOk || !inView) return;
     const shell = shellRef.current;
-    if (!shell) return;
-    const target: GazeTarget = {
+    const tilt = tiltRef.current;
+    if (!shell || !tilt) return;
+    const target: GazeEls = {
       shell,
+      tilt,
       pupils: pupilRefs.current,
       features: featuresRef.current,
       max: GAZE_MAX[size],
@@ -439,42 +529,74 @@ export function StickyWatcher({
       aria-hidden
     >
       {/* Bob wraps the whole sticky so paper + face hop together (eyes never leave the paper). */}
-      <span ref={bobRef} className={bobClass}>
+      <span
+        ref={bobRef}
+        className={bobClass}
+        onAnimationEnd={(e) => {
+          if (e.target === e.currentTarget && e.animationName === "letter-sticky-celebrate") {
+            setCelebrating(false);
+          }
+        }}
+      >
+        {/* Turn swivels in 3D; the back paper shows when it spins past 90°. */}
         <span
-          ref={shellRef}
-          data-shape={shape}
-          data-size={size}
-          // Refresh mode: server paints square; client may swap after mount.
-          suppressHydrationWarning
-          className="letter-sticky-face shape-clip relative inline-flex items-center justify-center"
+          className="letter-sticky-turn"
+          data-motion={turnMotion ?? undefined}
+          onAnimationEnd={(e) => {
+            if (e.target === e.currentTarget) setGesture(null);
+          }}
           style={{
-            width: box.width,
-            height: box.height,
             ["--paper" as string]: paper,
             ["--shape-clip" as string]:
               shape === "heart" ? "var(--clip-heart-mascot)" : `var(--clip-${shape})`,
           }}
         >
-          <span ref={featuresRef} className="letter-sticky-features">
-            <span className="letter-sticky-gaze">
-              <span className="letter-sticky-eye">
+          <span ref={tiltRef} className="letter-sticky-tilt">
+            <span
+              className="letter-sticky-back shape-clip"
+              style={{ width: box.width, height: box.height }}
+            />
+            <span
+              className="letter-sticky-edge shape-clip"
+              style={{ width: box.width, height: box.height }}
+            />
+            <span
+              ref={shellRef}
+              data-shape={shape}
+              data-size={size}
+              // Refresh mode: server paints square; client may swap after mount.
+              suppressHydrationWarning
+              className="letter-sticky-face shape-clip relative inline-flex items-center justify-center"
+              style={{ width: box.width, height: box.height }}
+            >
+              <span ref={featuresRef} className="letter-sticky-features">
                 <span
-                  ref={(n) => {
-                    pupilRefs.current[0] = n;
+                  className="letter-sticky-gaze"
+                  data-blink={blink ?? undefined}
+                  onAnimationEnd={(e) => {
+                    if (e.target === e.currentTarget) setBlink(null);
                   }}
-                  className="letter-sticky-pupil"
-                />
-              </span>
-              <span className="letter-sticky-eye">
-                <span
-                  ref={(n) => {
-                    pupilRefs.current[1] = n;
-                  }}
-                  className="letter-sticky-pupil"
-                />
+                >
+                  <span className="letter-sticky-eye">
+                    <span
+                      ref={(n) => {
+                        pupilRefs.current[0] = n;
+                      }}
+                      className="letter-sticky-pupil"
+                    />
+                  </span>
+                  <span className="letter-sticky-eye">
+                    <span
+                      ref={(n) => {
+                        pupilRefs.current[1] = n;
+                      }}
+                      className="letter-sticky-pupil"
+                    />
+                  </span>
+                </span>
+                <span className="letter-sticky-smile" />
               </span>
             </span>
-            <span className="letter-sticky-smile" />
           </span>
         </span>
       </span>
