@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import { setMascotThinking } from "@/components/StickyWatcher";
 import { pickDumpPlaceholder } from "@/lib/core/dumpPlaceholder";
 
 const AI_NOTICE = "Your notes go to an AI to be split. Keep passwords and money out.";
@@ -62,6 +63,12 @@ export function BrainDump({
     const t = setTimeout(() => setMessage(null), 6000);
     return () => clearTimeout(t);
   }, [message]);
+
+  // Nav sticky thinks while the dump AI (or quick split) is working.
+  useEffect(() => {
+    setMascotThinking(busy === "split");
+    return () => setMascotThinking(false);
+  }, [busy]);
 
   async function run(kind: "split" | "one", action: (text: string) => Promise<string | null>) {
     if (!text.trim() || busy) return;

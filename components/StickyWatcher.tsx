@@ -88,6 +88,56 @@ function subscribeCelebrate(fn: (tick: number) => void) {
   };
 }
 
+/** Soft rock while AI is busy (dump / summary). Cleared when the wait ends. */
+let thinkingOn = false;
+const thinkingListeners = new Set<() => void>();
+
+export function setMascotThinking(on: boolean) {
+  if (thinkingOn === on) return;
+  thinkingOn = on;
+  for (const listener of thinkingListeners) listener();
+}
+
+function subscribeThinking(fn: () => void) {
+  thinkingListeners.add(fn);
+  return () => {
+    thinkingListeners.delete(fn);
+  };
+}
+
+function useMascotThinking() {
+  return useSyncExternalStore(
+    subscribeThinking,
+    () => thinkingOn,
+    () => false,
+  );
+}
+
+/** Steady nod while a focus timer is running. Cleared when every timer pauses. */
+let workingOn = false;
+const workingListeners = new Set<() => void>();
+
+export function setMascotWorking(on: boolean) {
+  if (workingOn === on) return;
+  workingOn = on;
+  for (const listener of workingListeners) listener();
+}
+
+function subscribeWorking(fn: () => void) {
+  workingListeners.add(fn);
+  return () => {
+    workingListeners.delete(fn);
+  };
+}
+
+function useMascotWorking() {
+  return useSyncExternalStore(
+    subscribeWorking,
+    () => workingOn,
+    () => false,
+  );
+}
+
 /** Seeds committed prefs from the server layout. */
 export function MascotShapeProvider({
   prefs,
@@ -192,6 +242,23 @@ let pointerX = 0;
 let pointerY = 0;
 let gazeRaf = 0;
 let gazeListening = false;
+let glanceTimer = 0;
+
+/** No pointer movement for this long → the sticky starts glancing around on its own. */
+const IDLE_GLANCE_MS = 2500;
+
+/** nx/ny in -1..1. Pupils + features move; the face tilts and its sheen slides via CSS vars. */
+function applyGaze(t: GazeTarget, nx: number, ny: number) {
+  const pupil = `translate(calc(-50% + ${nx * t.max}px), calc(-50% + ${ny * t.max}px))`;
+  for (const p of t.pupils) {
+    if (p) p.style.transform = pupil;
+  }
+  if (t.features) {
+    t.features.style.transform = `translate(${nx * t.tip}px, ${ny * t.tip}px)`;
+  }
+  t.shell.style.setProperty("--gaze-x", nx.toFixed(3));
+  t.shell.style.setProperty("--gaze-y", ny.toFixed(3));
+}
 
 function flushGaze() {
   gazeRaf = 0;
@@ -203,20 +270,32 @@ function flushGaze() {
     const cy = r.top + r.height / 2;
     const nx = Math.max(-1, Math.min(1, (pointerX - cx) / 150));
     const ny = Math.max(-1, Math.min(1, (pointerY - cy) / 150));
-    const pupil = `translate(calc(-50% + ${nx * t.max}px), calc(-50% + ${ny * t.max}px))`;
-    for (const p of t.pupils) {
-      if (p) p.style.transform = pupil;
-    }
-    if (t.features) {
-      t.features.style.transform = `translate(${nx * t.tip}px, ${ny * t.tip}px)`;
-    }
+    applyGaze(t, nx, ny);
   }
+}
+
+function scheduleGlance(delay: number) {
+  window.clearTimeout(glanceTimer);
+  glanceTimer = window.setTimeout(glance, delay);
+}
+
+function glance() {
+  if (gazeTargets.size === 0) return;
+  if (document.visibilityState !== "hidden") {
+    // Sometimes look back at the middle so it doesn't feel like a random walk.
+    const centre = Math.random() < 0.3;
+    const nx = centre ? 0 : (Math.random() * 2 - 1) * 0.8;
+    const ny = centre ? 0 : (Math.random() * 2 - 1) * 0.6;
+    for (const t of gazeTargets) applyGaze(t, nx, ny);
+  }
+  scheduleGlance(1800 + Math.random() * 2600);
 }
 
 function onPointerMove(e: PointerEvent) {
   pointerX = e.clientX;
   pointerY = e.clientY;
   if (!gazeRaf) gazeRaf = window.requestAnimationFrame(flushGaze);
+  scheduleGlance(IDLE_GLANCE_MS);
 }
 
 function subscribeGazeTarget(target: GazeTarget) {
@@ -225,13 +304,17 @@ function subscribeGazeTarget(target: GazeTarget) {
     gazeListening = true;
     window.addEventListener("pointermove", onPointerMove, { passive: true });
   }
+  // Touch screens never send pointermove — glancing still starts.
+  if (gazeTargets.size === 1) scheduleGlance(IDLE_GLANCE_MS);
   return () => {
     gazeTargets.delete(target);
+    if (gazeTargets.size === 0) window.clearTimeout(glanceTimer);
   };
 }
 
 /**
- * Mini sticky face — googly gaze, smile, celebrate on board wins.
+ * Mini sticky face — googly gaze with a 3D tilt and sheen, breathing and blinking,
+ * celebrate on board wins, think-loop while AI waits, work-nod while a focus timer runs.
  * Shape from mascot prefs: refresh (random per load) or fixed.
  */
 export function StickyWatcher({
@@ -252,11 +335,25 @@ export function StickyWatcher({
   const [colorIndex, setColorIndex] = useState(0);
   const [motionOk, setMotionOk] = useState(false);
   const [celebrate, setCelebrate] = useState(0);
+  const [celebrating, setCelebrating] = useState(false);
   const [inView, setInView] = useState(true);
+  const thinking = useMascotThinking();
+  const working = useMascotWorking();
   const refreshShape = useSessionRefreshShape();
 
   const shape: NoteShape =
     prefs.mode === "fixed" ? (prefs.shape ?? "square") : refreshShape;
+  const showThinking = thinking && motionOk;
+  const showWorking = working && motionOk && !showThinking;
+  // Keep classes in React className — colour-cycle re-renders were wiping classList toggles.
+  const bobClass = [
+    "letter-sticky-bob",
+    showThinking ? "is-thinking" : "",
+    showWorking ? "is-working" : "",
+    celebrating ? "is-celebrating" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -280,25 +377,30 @@ export function StickyWatcher({
     return () => io.disconnect();
   }, []);
 
+  // will-change only while a bob animation is active.
+  useEffect(() => {
+    const el = bobRef.current;
+    if (!el) return;
+    el.style.willChange =
+      showThinking || showWorking || celebrating ? "transform" : "auto";
+  }, [showThinking, showWorking, celebrating]);
+
   // One-shot celebrate on the bobber (transform only — filter stays on the face).
   useEffect(() => {
     if (!celebrate || !motionOk) return;
     const el = bobRef.current;
-    if (!el) return;
-    el.classList.remove("is-celebrating");
-    void el.offsetWidth;
-    el.style.willChange = "transform";
-    el.classList.add("is-celebrating");
+    // Drop + re-add so a second celebrate mid-hop restarts cleanly.
+    setCelebrating(false);
+    const start = window.requestAnimationFrame(() => setCelebrating(true));
     const clear = (e: AnimationEvent) => {
       if (e.target !== el || e.animationName !== "letter-sticky-celebrate") return;
-      el.classList.remove("is-celebrating");
-      el.style.willChange = "auto";
+      setCelebrating(false);
     };
-    el.addEventListener("animationend", clear);
+    el?.addEventListener("animationend", clear);
     return () => {
-      el.removeEventListener("animationend", clear);
-      el.classList.remove("is-celebrating");
-      el.style.willChange = "auto";
+      window.cancelAnimationFrame(start);
+      el?.removeEventListener("animationend", clear);
+      setCelebrating(false);
     };
   }, [celebrate, motionOk]);
 
@@ -333,10 +435,11 @@ export function StickyWatcher({
     <span
       className={`letter-sticky-slot ${className}`}
       style={{ width: slot, height: slot }}
+      data-paused={inView ? undefined : ""}
       aria-hidden
     >
       {/* Bob wraps the whole sticky so paper + face hop together (eyes never leave the paper). */}
-      <span ref={bobRef} className="letter-sticky-bob">
+      <span ref={bobRef} className={bobClass}>
         <span
           ref={shellRef}
           data-shape={shape}

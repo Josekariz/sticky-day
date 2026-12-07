@@ -548,12 +548,34 @@ html[data-booted] #boot-splash {
 
 .letter-sticky-face {
   --paper-fold: color-mix(in oklch, var(--paper) 78%, black);
+  /* -1..1, set from JS by the shared gaze loop. */
+  --gaze-x: 0;
+  --gaze-y: 0;
   background-color: var(--paper);
+  /* 2.5D sticker: the paper turns toward whatever it's looking at. */
+  transform: perspective(90px) rotateX(calc(var(--gaze-y) * -12deg)) rotateY(calc(var(--gaze-x) * 14deg));
   transition:
     background-color 1.6s ease-in-out,
-    filter 1.6s ease-in-out;
+    filter 1.6s ease-in-out,
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
   /* Lift only — no ink outline. */
   filter: drop-shadow(0 2px 3px rgba(31, 29, 26, 0.18));
+}
+
+/* Glossy vinyl streak — slides against the tilt so the light feels fixed. Clipped by the shape. */
+.letter-sticky-face::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  pointer-events: none;
+  background: linear-gradient(
+    125deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.42) 48%,
+    transparent 58%
+  );
+  transform: translate3d(calc(var(--gaze-x) * -18%), calc(var(--gaze-y) * -18%), 0);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark .letter-sticky-face {
@@ -618,6 +640,7 @@ html[data-booted] #boot-splash {
 .letter-sticky-gaze {
   display: inline-flex;
   align-items: center;
+  transform-origin: center;
 }
 
 /* Matched pair — tiny size makes “hand-drawn” lopsidedness read as a broken eye. */
@@ -783,7 +806,106 @@ html[data-booted] #boot-splash {
   }
 }
 
+/* Soft rock while AI works — transform only; filter stays on .face. */
+@keyframes letter-sticky-think {
+  0%,
+  100% {
+    transform: rotate(-4deg) translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  30% {
+    transform: rotate(-12deg) translate3d(-1px, -5px, 0) scale3d(0.94, 1.08, 1);
+  }
+  65% {
+    transform: rotate(2deg) translate3d(1px, 2px, 0) scale3d(1.06, 0.92, 1);
+  }
+}
+
+@keyframes letter-sticky-think-eye {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  35% {
+    transform: scaleY(0.55);
+  }
+  60% {
+    transform: scaleY(0.8);
+  }
+}
+
+@keyframes letter-sticky-think-smile {
+  0%,
+  100% {
+    transform: rotate(-6deg) scaleX(1) scaleY(1);
+  }
+  40% {
+    transform: rotate(-3deg) scaleX(0.7) scaleY(0.4);
+  }
+}
+
+/* Idle breathing — barely there; any state animation replaces it. */
+@keyframes letter-sticky-breathe {
+  0%,
+  100% {
+    transform: rotate(-4deg) translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  50% {
+    transform: rotate(-4deg) translate3d(0, -0.5px, 0) scale3d(1.015, 1.035, 1);
+  }
+}
+
+/* Blink lives on the gaze row so it stacks with eye squints instead of fighting them. */
+@keyframes letter-sticky-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
+/* Steady metronome nod while a focus timer runs — calmer than AI think. */
+@keyframes letter-sticky-work {
+  0%,
+  100% {
+    transform: rotate(-4deg) translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  50% {
+    transform: rotate(-4deg) translate3d(0, -4px, 0) scale3d(0.98, 1.05, 1);
+  }
+}
+
+@keyframes letter-sticky-work-eye {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.78);
+  }
+}
+
+@keyframes letter-sticky-work-smile {
+  0%,
+  100% {
+    transform: rotate(-6deg) scaleX(1) scaleY(1);
+  }
+  50% {
+    transform: rotate(-6deg) scaleX(1.08) scaleY(0.85);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .letter-sticky-bob:not(.is-celebrating):not(.is-thinking):not(.is-working) {
+    animation: letter-sticky-breathe 3.6s ease-in-out infinite;
+  }
+
+  .letter-sticky-bob:not(.is-celebrating) .letter-sticky-gaze {
+    animation: letter-sticky-blink 5.2s ease-in-out infinite;
+  }
+
   .letter-sticky-bob.is-celebrating {
     animation: letter-sticky-celebrate 0.85s cubic-bezier(0.22, 0.9, 0.28, 1) 1;
   }
@@ -795,6 +917,35 @@ html[data-booted] #boot-splash {
   .letter-sticky-bob.is-celebrating .letter-sticky-smile {
     animation: letter-sticky-grin 0.85s cubic-bezier(0.33, 0, 0.2, 1) 1;
   }
+
+  .letter-sticky-bob.is-thinking:not(.is-celebrating) {
+    animation: letter-sticky-think 0.95s ease-in-out infinite;
+  }
+
+  .letter-sticky-bob.is-thinking:not(.is-celebrating) .letter-sticky-eye {
+    animation: letter-sticky-think-eye 0.95s ease-in-out infinite;
+  }
+
+  .letter-sticky-bob.is-thinking:not(.is-celebrating) .letter-sticky-smile {
+    animation: letter-sticky-think-smile 0.95s ease-in-out infinite;
+  }
+
+  .letter-sticky-bob.is-working:not(.is-celebrating):not(.is-thinking) {
+    animation: letter-sticky-work 1.35s ease-in-out infinite;
+  }
+
+  .letter-sticky-bob.is-working:not(.is-celebrating):not(.is-thinking) .letter-sticky-eye {
+    animation: letter-sticky-work-eye 1.35s ease-in-out infinite;
+  }
+
+  .letter-sticky-bob.is-working:not(.is-celebrating):not(.is-thinking) .letter-sticky-smile {
+    animation: letter-sticky-work-smile 1.35s ease-in-out infinite;
+  }
+}
+
+/* Off-screen watchers stop their loops (set from the IntersectionObserver). */
+.letter-sticky-slot[data-paused] * {
+  animation-play-state: paused;
 }
 
 /* Fold only on square — looks wrong on circle / heart / pill. */
@@ -813,8 +964,10 @@ html[data-booted] #boot-splash {
 
 @media (prefers-reduced-motion: reduce) {
   .letter-sticky-face,
+  .letter-sticky-face::before,
   .letter-sticky-face[data-shape="square"]::after,
   .letter-sticky-bob,
+  .letter-sticky-gaze,
   .letter-sticky-eye,
   .letter-sticky-smile {
     transition: none;

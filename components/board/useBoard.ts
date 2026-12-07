@@ -6,7 +6,7 @@ import { placeNote } from "@/lib/core/placement";
 import { asOneNote, toBoardNotes } from "@/lib/core/split";
 import type { BoardStore } from "@/components/board/store";
 import { writeBoardCache } from "@/components/board/boardCache";
-import { celebrateMascot } from "@/components/StickyWatcher";
+import { celebrateMascot, setMascotWorking } from "@/components/StickyWatcher";
 
 export type BoardAccount = { userId: string; dayId: string; date: string };
 
@@ -91,6 +91,13 @@ export function useBoard(
       if (imported.length) setNotes((ns) => mergeNew(ns, imported));
     });
   }, [store]);
+
+  // Nav sticky nods while any focus timer is running.
+  useEffect(() => {
+    const running = notes.some((n) => n.status === "focus" && n.startedAt != null);
+    setMascotWorking(running);
+    return () => setMascotWorking(false);
+  }, [notes]);
 
   const update = (id: string, patch: Partial<Note>) => {
     const prev = notesRef.current.find((n) => n.id === id);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -14,7 +14,7 @@ import { paperVar, type Note } from "@/lib/core/types";
 import { signOffFor } from "@/lib/core/themes";
 import type { StoredSummary } from "@/lib/ai/tasks/summarize";
 import { StoredSummarySchema } from "@/lib/ai/tasks/summarize";
-import { StickyWatcher } from "@/components/StickyWatcher";
+import { setMascotThinking, StickyWatcher } from "@/components/StickyWatcher";
 import { RecapDone } from "@/components/summary/RecapDone";
 
 function calendarDayHref(date: string): string {
@@ -160,6 +160,11 @@ export function SummaryView({
   const [error, setError] = useState<string | null>(null);
   const openNotes = [...data.focusNotes, ...data.unfinishedNotes];
   const isRecap = variant === "recap";
+
+  useEffect(() => {
+    setMascotThinking(busy);
+    return () => setMascotThinking(false);
+  }, [busy]);
 
   async function copy() {
     if (!data.summary) return;
