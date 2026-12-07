@@ -162,11 +162,11 @@ export function Navbar({
           href="/board"
           onClick={(e) => void onNavClick(e, "/board")}
           aria-label="Sticky Day"
-          className="justify-self-start inline-flex items-center gap-2 overflow-visible whitespace-nowrap font-hand text-3xl font-bold leading-none"
+          className="justify-self-start inline-flex items-center gap-1.5 overflow-visible whitespace-nowrap font-hand text-2xl font-bold leading-none md:gap-2 md:text-3xl"
         >
           <NavTopProgress />
           <StickyWatcher size="md" />
-          <PendingLabel className="max-md:hidden">Sticky Day</PendingLabel>
+          <PendingLabel>Sticky Day</PendingLabel>
         </Link>
 
         <nav className="hidden gap-1 md:flex">
