@@ -819,6 +819,20 @@ html[data-booted] #boot-splash {
   }
 }
 
+/* Softer hover hop — smaller lift, slower loop than celebrate. */
+@keyframes letter-sticky-excited {
+  0%,
+  100% {
+    transform: rotate(-4deg) translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  35% {
+    transform: rotate(-5deg) translate3d(0, -5px, 0) scale3d(0.98, 1.04, 1);
+  }
+  55% {
+    transform: rotate(-3deg) translate3d(0, 1px, 0) scale3d(1.04, 0.96, 1);
+  }
+}
+
 @keyframes letter-sticky-squint {
   0%,
   100% {
@@ -1077,7 +1091,7 @@ html[data-booted] #boot-splash {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .letter-sticky-bob:not(.is-celebrating):not(.is-thinking):not(.is-working) {
+  .letter-sticky-bob:not(.is-celebrating):not(.is-excited):not(.is-thinking):not(.is-working) {
     animation:
       letter-sticky-breathe 3.7s ease-in-out infinite,
       letter-sticky-drift 4.3s ease-in-out infinite;
@@ -1093,6 +1107,19 @@ html[data-booted] #boot-splash {
 
   .letter-sticky-bob.is-celebrating {
     animation: letter-sticky-celebrate 0.85s cubic-bezier(0.22, 0.9, 0.28, 1) 1;
+  }
+
+  /* Guest sign-up hover — gentle bounce until the pointer leaves. */
+  .letter-sticky-bob.is-excited:not(.is-celebrating) {
+    animation: letter-sticky-excited 1.6s ease-in-out infinite;
+  }
+
+  .letter-sticky-bob.is-excited:not(.is-celebrating) .letter-sticky-eye {
+    animation: letter-sticky-squint 1.6s ease-in-out infinite;
+  }
+
+  .letter-sticky-bob.is-excited:not(.is-celebrating) .letter-sticky-smile {
+    animation: letter-sticky-grin 1.6s ease-in-out infinite;
   }
 
   /* Easing lives on each keyframe above, so the shorthand stays linear. */

@@ -156,6 +156,31 @@ function useMascotWorking() {
   );
 }
 
+/** Hop loop while the guest sign-up sticky is hovered. Off on leave. */
+let excitedOn = false;
+const excitedListeners = new Set<() => void>();
+
+export function setMascotExcited(on: boolean) {
+  if (excitedOn === on) return;
+  excitedOn = on;
+  for (const listener of excitedListeners) listener();
+}
+
+function subscribeExcited(fn: () => void) {
+  excitedListeners.add(fn);
+  return () => {
+    excitedListeners.delete(fn);
+  };
+}
+
+function useMascotExcited() {
+  return useSyncExternalStore(
+    subscribeExcited,
+    () => excitedOn,
+    () => false,
+  );
+}
+
 /** Seeds committed prefs from the server layout. */
 export function MascotShapeProvider({
   prefs,
@@ -408,14 +433,16 @@ export function StickyWatcher({
   const [blink, setBlink] = useState<"single" | "double" | null>(null);
   const thinking = useMascotThinking();
   const working = useMascotWorking();
+  const excited = useMascotExcited();
   const refreshShape = useSessionRefreshShape();
 
   const shape: NoteShape =
     prefs.mode === "fixed" ? (prefs.shape ?? "square") : refreshShape;
   const showThinking = thinking && motionOk;
-  const showWorking = working && motionOk && !showThinking;
+  const showExcited = excited && motionOk && !showThinking;
+  const showWorking = working && motionOk && !showThinking && !showExcited;
   // Swivels only start while a focus timer runs; with nothing on the go it just looks around and blinks.
-  const canGesture = showWorking && inView && !celebrating;
+  const canGesture = showWorking && inView && !celebrating && !showExcited;
   // A swivel already in flight finishes even if the timer stops, so it never snaps back.
   const turnMotion = celebrating ? "celebrate" : showThinking ? "search" : gesture;
 
@@ -427,22 +454,23 @@ export function StickyWatcher({
   }, [canGesture, gesture]);
 
   // Celebrate and think take over the turn layer — drop any pending swivel instead of replaying it after.
-  if ((celebrating || showThinking) && gesture) setGesture(null);
+  if ((celebrating || showThinking || showExcited) && gesture) setGesture(null);
 
   // Blinks land at uneven gaps (2–6.5s), with the odd double blink — a fixed beat reads as a clock.
   useEffect(() => {
-    if (!motionOk || !inView || celebrating || blink) return;
+    if (!motionOk || !inView || celebrating || showExcited || blink) return;
     const id = window.setTimeout(
       () => setBlink(Math.random() < 0.2 ? "double" : "single"),
       2000 + Math.random() * 4500,
     );
     return () => window.clearTimeout(id);
-  }, [motionOk, inView, celebrating, blink]);
+  }, [motionOk, inView, celebrating, showExcited, blink]);
   // Keep classes in React className — colour-cycle re-renders were wiping classList toggles.
   const bobClass = [
     "letter-sticky-bob",
     showThinking ? "is-thinking" : "",
     showWorking ? "is-working" : "",
+    showExcited ? "is-excited" : "",
     celebrating ? "is-celebrating" : "",
   ]
     .filter(Boolean)
@@ -473,8 +501,8 @@ export function StickyWatcher({
     const el = bobRef.current;
     if (!el) return;
     el.style.willChange =
-      showThinking || showWorking || celebrating ? "transform" : "auto";
-  }, [showThinking, showWorking, celebrating]);
+      showThinking || showWorking || showExcited || celebrating ? "transform" : "auto";
+  }, [showThinking, showWorking, showExcited, celebrating]);
 
   // One-shot celebrate on the bobber (transform only — filter stays on the face).
   // Drop + re-add a frame later so a second celebrate mid-hop restarts cleanly. Ends via onAnimationEnd.

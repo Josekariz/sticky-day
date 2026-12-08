@@ -1,17 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { SignInButton } from "@/components/auth/SignInButton";
 import { EmailSignIn, type EmailMode } from "@/components/auth/EmailSignIn";
+import { setMascotExcited } from "@/components/StickyWatcher";
 
 /** Sits beside the guest board: sign in to keep it. */
 export function SignInNote() {
   const [email, setEmail] = useState<EmailMode | null>(null);
 
+  // Always clear on unmount so a navigation mid-hover doesn't leave the mascot hopping.
+  useEffect(() => () => setMascotExcited(false), []);
+
   return (
-    <div id="sign-in" className="scroll-mt-6">
+    <div
+      id="sign-in"
+      className="scroll-mt-6"
+      onPointerEnter={() => setMascotExcited(true)}
+      onPointerLeave={() => setMascotExcited(false)}
+    >
       <AnimatePresence mode="wait">
         {email ? (
           <EmailSignIn key="email" mode={email} onModeChange={setEmail} onBack={() => setEmail(null)} />
