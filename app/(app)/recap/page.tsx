@@ -5,7 +5,7 @@ import { SummaryView } from "@/components/summary/SummaryView";
 import { loadDayLetter } from "@/lib/summary/loadDayLetter";
 
 /**
- * Recap — yesterday's unread letter only.
+ * Recap — yesterday's letter (revisit anytime while it's still "yesterday").
  * Does not mark on open; soft "done reading" CTA (or leaving the page) marks read.
  * No AI — stored summary only.
  */
@@ -26,7 +26,6 @@ export default async function RecapPage() {
 
   const loaded = await loadDayLetter(supabase, user, {
     date: yesterday,
-    requireUnread: true,
   });
   if (!loaded || !loaded.data.summary) redirect("/summary");
 

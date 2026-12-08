@@ -9,7 +9,7 @@ import {
   storyYouHeading,
   writtenTime,
 } from "@/lib/core/date";
-import { glanceMark } from "@/lib/core/glance";
+import { glanceMark, glanceSectionHeading } from "@/lib/core/glance";
 import { paperVar, type Note } from "@/lib/core/types";
 import { signOffFor } from "@/lib/core/themes";
 import type { StoredSummary } from "@/lib/ai/tasks/summarize";
@@ -112,31 +112,36 @@ function DoneTick() {
   );
 }
 
-/** Borderless glance: color · title · rough time. */
+/** Three columns: swatch · title · short time estimate. */
 function GlanceTable({
   rows,
 }: {
   rows: { note: Note; tick?: boolean; mark: string }[];
 }) {
   return (
-    <table className="w-full border-collapse text-left">
+    <table className="w-full table-fixed border-collapse text-left">
+      <colgroup>
+        <col className="w-4" />
+        <col />
+        <col className="w-[6.5rem]" />
+      </colgroup>
       <tbody>
         {rows.map(({ note, tick, mark }) => (
-          <tr key={note.id} className="align-top">
-            <td className="w-4 border-0 py-2.5 pr-2.5">
+          <tr key={note.id} className="align-baseline">
+            <td className="border-0 py-2.5 pr-2.5 align-top">
               <span
                 className="mt-2 inline-block size-2.5 rounded-[2px]"
                 style={{ backgroundColor: paperVar(note.color) }}
                 aria-hidden
               />
             </td>
-            <td className="border-0 py-2.5 font-hand text-[20px] leading-snug text-fg">
-              <span className="inline-flex items-baseline gap-2">
-                <span>{note.title}</span>
+            <td className="border-0 py-2.5 pr-3 font-hand text-[20px] leading-snug text-fg">
+              <span className="inline-flex max-w-full items-baseline gap-2">
+                <span className="min-w-0 break-words">{note.title}</span>
                 {tick && <DoneTick />}
               </span>
             </td>
-            <td className="border-0 py-2.5 pl-4 text-right align-top text-[12px] font-medium leading-snug tracking-wide text-fg-soft">
+            <td className="border-0 py-2.5 text-right align-baseline text-[12px] font-medium tabular-nums leading-snug tracking-wide text-fg-soft whitespace-nowrap">
               {mark}
             </td>
           </tr>
@@ -239,6 +244,38 @@ export function SummaryView({
   const s = data.summary;
   const showTomorrow = data.unfinishedNotes.length > 0;
   const youHeading = storyYouHeading(data.date, data.today);
+  const glanceNotes = [...data.doneNotes, ...data.focusNotes];
+  const glanceHeading = isRecap ? glanceSectionHeading(glanceNotes) : youHeading;
+  const glanceRows = [
+    ...data.doneNotes.map((n) => ({
+      note: n,
+      tick: true as const,
+      mark: glanceMark(n),
+    })),
+    ...data.focusNotes.map((n) => ({
+      note: n,
+      mark: glanceMark(n, { stillGoing: true }),
+    })),
+  ];
+  const glanceSection = (
+    <section className="flex flex-col gap-3">
+      <h2 className="font-hand text-2xl font-semibold text-fg">{glanceHeading}</h2>
+      {glanceRows.length > 0 ? (
+        <GlanceTable rows={glanceRows} />
+      ) : (
+        <p className="text-base text-fg-soft">Nothing timed or finished — the read still counts.</p>
+      )}
+    </section>
+  );
+  const readSection = s.read ? (
+    <section className="flex flex-col gap-3">
+      <h2 className="flex items-center font-hand text-2xl font-semibold text-fg">
+        Something to read
+        <StickyWatcher size="md" className="ml-1.5" />
+      </h2>
+      <p className="text-[17px] leading-[1.6] text-fg">{s.read}</p>
+    </section>
+  ) : null;
 
   return (
     <div className="mx-auto flex w-full max-w-[35rem] flex-col gap-10">
@@ -259,35 +296,16 @@ export function SummaryView({
         )}
       </header>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="font-hand text-2xl font-semibold text-fg">{youHeading}</h2>
-        {(data.doneNotes.length > 0 || data.focusNotes.length > 0) ? (
-          <GlanceTable
-            rows={[
-              ...data.doneNotes.map((n) => ({
-                note: n,
-                tick: true,
-                mark: glanceMark(n),
-              })),
-              ...data.focusNotes.map((n) => ({
-                note: n,
-                mark: glanceMark(n, { stillGoing: true }),
-              })),
-            ]}
-          />
-        ) : (
-          <p className="text-base text-fg-soft">Nothing timed or finished — the read still counts.</p>
-        )}
-      </section>
-
-      {s.read && (
-        <section className="flex flex-col gap-3">
-          <h2 className="flex items-center font-hand text-2xl font-semibold text-fg">
-            Something to read
-            <StickyWatcher size="md" className="ml-1.5" />
-          </h2>
-          <p className="text-[17px] leading-[1.6] text-fg">{s.read}</p>
-        </section>
+      {isRecap ? (
+        <>
+          {readSection}
+          {glanceSection}
+        </>
+      ) : (
+        <>
+          {glanceSection}
+          {readSection}
+        </>
       )}
 
       {showTomorrow && (
