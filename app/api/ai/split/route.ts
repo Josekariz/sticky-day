@@ -20,7 +20,8 @@ const Claim = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("done"), note_ids: z.array(z.string()), warning: z.string().nullable() }),
 ]);
 
-const SPLIT_TIMEOUT_MS = 8_000;
+/** Per-model cap. 8s was too tight for generateObject on a cold/slow provider. */
+const SPLIT_TIMEOUT_MS = 12_000;
 
 const EMPTY_RETRY_HINT =
   "This is a real to-do list, possibly with typos. Extract the tasks.";
