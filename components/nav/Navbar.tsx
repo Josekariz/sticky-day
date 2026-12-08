@@ -157,7 +157,7 @@ export function Navbar({
   return (
     <>
       <ManualTopProgress active={showProgress} />
-      <header className="relative flex h-16 items-center justify-between overflow-visible border-b border-frame px-4 md:grid md:grid-cols-[1fr_auto_1fr] md:px-8">
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between overflow-visible border-b border-frame bg-bg/90 px-4 backdrop-blur-md md:grid md:grid-cols-[1fr_auto_1fr] md:px-8">
         <Link
           href="/board"
           onClick={(e) => void onNavClick(e, "/board")}

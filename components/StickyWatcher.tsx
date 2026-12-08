@@ -453,8 +453,10 @@ export function StickyWatcher({
     return () => window.clearTimeout(id);
   }, [canGesture, gesture]);
 
-  // Celebrate and think take over the turn layer — drop any pending swivel instead of replaying it after.
-  if ((celebrating || showThinking || showExcited) && gesture) setGesture(null);
+  // Celebrate / think / excited take over the turn layer — drop any pending swivel.
+  useEffect(() => {
+    if ((celebrating || showThinking || showExcited) && gesture) setGesture(null);
+  }, [celebrating, showThinking, showExcited, gesture]);
 
   // Blinks land at uneven gaps (2–6.5s), with the odd double blink — a fixed beat reads as a clock.
   useEffect(() => {
