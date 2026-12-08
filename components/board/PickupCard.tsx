@@ -134,6 +134,22 @@ export function PickupCard({ note, canQueue, onClose, onWorkOn, onDone, onTrash,
     onClose();
   }
 
+  // Escape — dialog shell isn't focused by default; listen on window while open.
+  useEffect(() => {
+    if (!note) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      if (lookOpen) {
+        setLookOpen(null);
+        return;
+      }
+      close();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [note, lookOpen, onClose]);
+
   // Android / browser back should dismiss the sheet, not reload the board.
   useModalHistory(!!note, close);
 
@@ -168,61 +184,51 @@ export function PickupCard({ note, canQueue, onClose, onWorkOn, onDone, onTrash,
     setLookOpen(null);
   }
 
+  // Scrim is outside AnimatePresence so blur drops the instant note clears.
+  // (Keeping it inside left full blur up for the whole dialog exit spring.)
   return (
-    <AnimatePresence>
+    <>
       {note && (
-        // Scrim stays opacity:1 so backdrop-filter isn't broken by a fading parent.
-        // Dialog keeps the enter/exit motion.
         <div
-          key={note.id}
-          className={
-            desktop
-              ? "pickup-scrim fixed inset-0 z-50 grid place-items-center p-4"
-              : "pickup-scrim fixed inset-0 z-50 flex items-end justify-center"
-          }
+          className="pickup-scrim fixed inset-0 z-50"
           onClick={close}
-          tabIndex={-1}
-          onKeyDown={(e) => {
-            if (e.key !== "Escape") return;
-            if (lookOpen) {
-              e.stopPropagation();
-              setLookOpen(null);
-              return;
-            }
-            close();
-          }}
-        >
+          aria-hidden
+        />
+      )}
+      <AnimatePresence>
+        {note && (
           <motion.div
+            key={note.id}
             role="dialog"
             aria-modal="true"
             aria-labelledby="pickup-title"
-            onClick={(e) => e.stopPropagation()}
             className={
               desktop
-                ? "sticky-note relative flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col gap-5 overflow-y-auto p-6 pt-5 text-ink shadow-2xl md:p-7"
-                : "sticky-note pickup-dialog relative flex max-h-[min(78dvh,36rem)] w-full flex-col overflow-y-auto overscroll-contain rounded-t-3xl text-ink"
+                ? "sticky-note fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[min(100%-2rem,28rem)] max-w-md flex-col gap-5 overflow-y-auto p-6 pt-5 text-ink shadow-2xl md:p-7"
+                : "sticky-note pickup-dialog fixed inset-x-0 bottom-0 z-50 flex max-h-[min(78dvh,36rem)] w-full flex-col overflow-y-auto overscroll-contain rounded-t-3xl text-ink"
             }
             style={{ backgroundColor: paperVar(note.color), ["--paper" as string]: paperVar(note.color) }}
             initial={
               desktop
-                ? { scale: 0.5, rotate: note.rotation, opacity: 0 }
+                ? // x/y keep the card centered — Framer's transform would wipe Tailwind -translate-*.
+                  { x: "-50%", y: "-50%", scale: 0.5, rotate: note.rotation, opacity: 0 }
                 : { y: "100%" }
             }
             animate={
               desktop
                 ? // No tilt — a rotated dialog misaligns the X hit box with the title field.
-                  { scale: 1, rotate: 0, opacity: 1 }
+                  { x: "-50%", y: "-50%", scale: 1, rotate: 0, opacity: 1 }
                 : { y: 0 }
             }
             exit={
               desktop
-                ? { scale: 0.5, rotate: note.rotation, opacity: 0 }
+                ? { x: "-50%", y: "-50%", scale: 0.92, rotate: 0, opacity: 0 }
                 : { y: "100%" }
             }
             transition={
               desktop
-                ? { type: "spring", stiffness: 320, damping: 24 }
-                : { type: "spring", stiffness: 380, damping: 32 }
+                ? { type: "spring", stiffness: 420, damping: 32, mass: 0.7 }
+                : { type: "spring", stiffness: 420, damping: 36, mass: 0.7 }
             }
             {...(!desktop
               ? {
@@ -508,8 +514,8 @@ export function PickupCard({ note, canQueue, onClose, onWorkOn, onDone, onTrash,
             </div>
             </div>
           </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+        )}
+      </AnimatePresence>
+    </>
   );
 }
